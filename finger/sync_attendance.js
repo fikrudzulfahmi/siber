@@ -70,7 +70,17 @@ function ringkasHosting(h) {
     return h.status;
 }
 
-function ringkas(j) {
+function ringkasDurasi(d, msSiklus) {
+    if (!d) return '';
+    // Tampilkan rincian kalau siklus terasa lambat, walau durasi di sisi PHP
+    // kecil (mis. waktu habis di jaringan/Apache, bukan di dalam pull.php).
+    const total = Math.max(Number(d.total_ms || 0), Number(msSiklus || 0));
+    if (total < 5000) return '';
+    const tarik = (d.tarik || []).map((x) => `${String(x.sn || '').slice(-6)}=${Math.round((x.ms || 0) / 1000)}s`).join('/');
+    return ` | ${(total / 1000).toFixed(1)}s (tarik ${tarik || '-'}, push ${Math.round((d.push_ms || 0) / 1000)}s)`;
+}
+
+function ringkas(j, msSiklus) {
     if (!j || typeof j !== 'object') return 'balasan tidak dikenali';
     if (j.busy) return 'dilewati (siklus sebelumnya masih jalan)';
     if (j.ok === false && j.error) return `GAGAL: ${j.error}`;
@@ -88,7 +98,7 @@ function ringkas(j) {
 
     // Error pengiriman ke hosting ikut dicatat, supaya kejadian seperti
     // "hosting: gagal" punya sebab yang bisa dibaca, bukan cuma label.
-    return `${j.inserted || 0} baru | ${mesin} | hosting: ${ringkasHosting(j.hosting)}`;
+    return `${j.inserted || 0} baru | ${mesin} | hosting: ${ringkasHosting(j.hosting)}${ringkasDurasi(j.durasi, msSiklus)}`;
 }
 
 let sedangJalan = false;
@@ -100,6 +110,15 @@ async function siklus() {
     }
     sedangJalan = true;
     const mulai = Date.now();
+
+    // Denyut selama siklus berjalan: satu siklus bisa lama (pernah 267 detik),
+    // dan tanpa baris log baru watchdog mengira service-nya macet. Dengan denyut
+    // ini, "sedang bekerja" dan "benar-benar mati" bisa dibedakan.
+    const detak = setInterval(() => {
+        const detik = Math.round((Date.now() - mulai) / 1000);
+        log(`masih berjalan (${detik}s)…`);
+    }, 60000);
+
     try {
         const r = await ambil(`${BASE}/pull.php`);
         let j = null;
@@ -110,11 +129,12 @@ async function siklus() {
             return;
         }
         const ms = Date.now() - mulai;
-        log(`Tarik (${ms}ms): ${ringkas(j)}`);
+        log(`Tarik (${ms}ms): ${ringkas(j, ms)}`);
     } catch (err) {
         const pesan = err.name === 'AbortError' ? `timeout ${TIMEOUT_MS / 1000}s` : err.message;
         log(`ERROR tarik: ${pesan}`);
     } finally {
+        clearInterval(detak);
         sedangJalan = false;
     }
 }

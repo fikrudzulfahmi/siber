@@ -117,12 +117,20 @@ $hasil = [
     'hosting'   => ['status' => 'tidak ada data baru'],
 ];
 
+// Pengukuran durasi per langkah, supaya kalau ada siklus yang menggantung
+// (pernah 267 detik) bisa langsung terlihat bagian mana penyebabnya.
+$t0      = microtime(true);
+$tarikMs = [];
+$pushMs  = 0;
+
 // ---------- 1. tarik & simpan ----------
 foreach ($machines as $m) {
     $entry = ['sn' => $m['sn'], 'result' => false, 'fetched' => 0, 'inserted' => 0];
 
     $err  = null;
+    $tMulaiMesin = microtime(true);
     $resp = pullScanlog($m['host'], $m['port'], $m['sn'], $err);
+    $tarikMs[] = ['sn' => $m['sn'], 'ms' => (int) round((microtime(true) - $tMulaiMesin) * 1000)];
 
     if ($resp === null) {
         $entry['error'] = $err;
@@ -213,6 +221,7 @@ if ($pending) {
     $cerr  = '';
     $code  = 0;
     $coba  = 0;
+    $tMulaiPush = microtime(true);
 
     for ($coba = 1; $coba <= $maksPercobaan; $coba++) {
         $ch = curl_init($HOST_URL);
@@ -267,5 +276,15 @@ if ($pending) {
 $conn->close();
 flock($lock, LOCK_UN);
 fclose($lock);
+
+if (isset($tMulaiPush)) {
+    $pushMs = (int) round((microtime(true) - $tMulaiPush) * 1000);
+}
+
+$hasil['durasi'] = [
+    'total_ms' => (int) round((microtime(true) - $t0) * 1000),
+    'tarik'    => $tarikMs,
+    'push_ms'  => $pushMs,
+];
 
 echo json_encode($hasil);
