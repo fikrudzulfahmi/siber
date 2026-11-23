@@ -202,23 +202,48 @@ if ($pending) {
     if ($DEVICE_KEY !== '') {
         $headers[] = 'X-Device-Key: ' . $DEVICE_KEY;
     }
+    $payload = json_encode($pending);
 
-    $ch = curl_init($HOST_URL);
-    curl_setopt_array($ch, [
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => json_encode($pending),
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 5,
-        CURLOPT_TIMEOUT        => 20,
-        CURLOPT_HTTPHEADER     => $headers,
-    ]);
-    $balas = curl_exec($ch);
-    $cerr  = curl_error($ch);
-    $code  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
+    // Kirim dengan 2 kali ulangan: gangguan jaringan sesaat (connect timeout,
+    // reset) tidak perlu menahan data sampai siklus berikutnya.
+    // Connect timeout dinaikkan ke 8 detik karena jaringan sekolah kadang lambat
+    // (di log pernah ada siklus yang butuh 13-45 detik untuk satu putaran).
+    $maksPercobaan = 3; // 1 percobaan awal + 2 ulangan
+    $balas = false;
+    $cerr  = '';
+    $code  = 0;
+    $coba  = 0;
+
+    for ($coba = 1; $coba <= $maksPercobaan; $coba++) {
+        $ch = curl_init($HOST_URL);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $payload,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_TIMEOUT        => 25,
+            CURLOPT_HTTPHEADER     => $headers,
+        ]);
+        $balas = curl_exec($ch);
+        $cerr  = curl_error($ch);
+        $code  = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($balas !== false) {
+            break; // sudah tersambung (apa pun jawabannya, ditangani di bawah)
+        }
+        if ($coba < $maksPercobaan) {
+            sleep(2);
+        }
+    }
 
     if ($balas === false) {
-        $hasil['hosting'] = ['status' => 'gagal', 'error' => $cerr, 'pending' => count($pending)];
+        $hasil['hosting'] = [
+            'status'    => 'gagal',
+            'error'     => $cerr,
+            'percobaan' => min($coba, $maksPercobaan),
+            'pending'   => count($pending),
+        ];
         $hasil['ok'] = false;
     } else {
         $j = json_decode((string) $balas, true);

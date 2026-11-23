@@ -58,6 +58,18 @@ async function ambil(url) {
     }
 }
 
+function ringkasHosting(h) {
+    if (!h || !h.status) return '-';
+    if (h.status === 'gagal') {
+        const coba = h.percobaan ? ` setelah ${h.percobaan} percobaan` : '';
+        const sebab = String(h.error || 'tanpa detail').slice(0, 90);
+        return `GAGAL${coba} (${sebab})`;
+    }
+    if (h.status === 'ditolak') return `ditolak HTTP ${h.http || '?'}`;
+    if (h.terkirim) return `ok (${h.terkirim} terkirim)`;
+    return h.status;
+}
+
 function ringkas(j) {
     if (!j || typeof j !== 'object') return 'balasan tidak dikenali';
     if (j.busy) return 'dilewati (siklus sebelumnya masih jalan)';
@@ -74,7 +86,9 @@ function ringkas(j) {
               .join(' ')
         : '-';
 
-    return `${j.inserted || 0} baru | ${mesin} | hosting: ${j.hosting?.status || '-'}`;
+    // Error pengiriman ke hosting ikut dicatat, supaya kejadian seperti
+    // "hosting: gagal" punya sebab yang bisa dibaca, bukan cuma label.
+    return `${j.inserted || 0} baru | ${mesin} | hosting: ${ringkasHosting(j.hosting)}`;
 }
 
 let sedangJalan = false;
