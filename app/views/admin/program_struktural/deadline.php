@@ -7,8 +7,11 @@
         <div class="col-12">
             <div class="card my-4">
                 <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-success shadow-success border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white text-capitalize ps-3">Pengaturan Deadline Program Struktural</h6>
+                    <div class="bg-gradient-success shadow-success border-radius-lg pt-4 pb-3 d-flex flex-wrap justify-content-between align-items-center gap-2 pe-3">
+                        <h6 class="text-white text-capitalize ps-3 mb-0">Pengaturan Deadline Program Struktural</h6>
+                        <button type="button" class="btn btn-sm btn-outline-white mb-0" data-bs-toggle="modal" data-bs-target="#modalCloneDeadlineStruktural">
+                            <i class="material-icons-round text-xs me-1 align-middle">content_copy</i> Clone dari Tahun Lain
+                        </button>
                     </div>
                 </div>
                 <div class="card-body px-4 pb-2">
@@ -101,5 +104,18 @@ function saveDeadline(id, jenis, tanggal) {
     });
 }
 </script>
+
+<?php
+$clone_modal_id = 'modalCloneDeadlineStruktural';
+$clone_modal_title = 'Clone Deadline Program Struktural';
+$clone_modal_desc = 'Salin seluruh jenis & tanggal deadline program struktural dari tahun pelajaran asal ke tahun tujuan. Sesuaikan tanggalnya setelah cloning bila diperlukan.';
+$clone_modal_action = '?controller=DeadlineProgramStruktural&method=cloneDeadline';
+$clone_tahun_list = $tahun_all ?? [];
+$clone_tahun_tujuan = (int) ($_GET['id_tahun'] ?? 0);
+$clone_pilih_tujuan = true;
+$clone_hidden_fields = [];
+$clone_extra_html = '';
+include '../app/views/partials/clone_modal.php';
+?>
 
 <?php include '../app/views/layouts/footer.php'; ?>

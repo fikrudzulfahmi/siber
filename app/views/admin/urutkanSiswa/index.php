@@ -188,6 +188,11 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <div class="col-12 col-lg-4">
+                            <button type="button" class="btn btn-outline-info btn-sm mb-0" data-bs-toggle="modal" data-bs-target="#modalCloneUrutanSiswa">
+                                <i class="material-icons-round text-xs me-1 align-middle">content_copy</i> Clone Urutan dari Tahun Lain
+                            </button>
+                        </div>
                     </form>
 
                     <?php if (empty($siswa)) : ?>
@@ -405,5 +410,18 @@
         })();
     </script>
 <?php endif; ?>
+
+<?php
+$clone_modal_id = 'modalCloneUrutanSiswa';
+$clone_modal_title = 'Clone Urutan Siswa Kelas ' . ($kelas['kelas'] ?? '');
+$clone_modal_desc = 'Salin urutan nomor absen siswa di kelas ini dari tahun pelajaran sebelumnya (hanya siswa yang sama dan sudah terdaftar di kelas ini).';
+$clone_modal_action = '?controller=urutkanSiswa&method=cloneUrutan';
+$clone_tahun_list = $daftar_tahun ?? [];
+$clone_tahun_tujuan = (int) ($id_tahun ?? 0);
+$clone_pilih_tujuan = false;
+$clone_hidden_fields = ['id_kelas' => (int) ($id_kelas ?? 0)];
+$clone_extra_html = '';
+include '../app/views/partials/clone_modal.php';
+?>
 
 <?php include '../app/views/layouts/footer.php'; ?>

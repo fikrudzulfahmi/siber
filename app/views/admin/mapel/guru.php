@@ -22,8 +22,11 @@
                 </div>
 
                 <?php if (!isLevel($id_level, 7)): ?>
-                    <div class="my-4 mx-4">
-                        <a href="?controller=mapel&method=create_guru&id=<?= $mapel['id_mapel'] ?>" class="btn btn-success mb-3">Tambah Kelas & Guru</a>
+                    <div class="my-4 mx-4 d-flex flex-wrap gap-2">
+                        <a href="?controller=mapel&method=create_guru&id=<?= $mapel['id_mapel'] ?>" class="btn btn-success mb-0">Tambah Kelas & Guru</a>
+                        <button type="button" class="btn btn-outline-info mb-0" data-bs-toggle="modal" data-bs-target="#modalCloneMapelGuru">
+                            <i class="material-icons-round text-xs me-1 align-middle">content_copy</i> Clone dari Tahun Lain
+                        </button>
                     </div>
                 <?php endif; ?>
 
@@ -91,5 +94,18 @@
         });
     });
 </script>
+
+<?php if (!isLevel($id_level, 7)):
+    $clone_modal_id = 'modalCloneMapelGuru';
+    $clone_modal_title = 'Clone Kelas & Guru: ' . $mapel['nama_mapel'];
+    $clone_modal_desc = 'Salin pembagian Kelas & Guru khusus mata pelajaran ini dari tahun pelajaran sebelumnya ke tahun pelajaran aktif.';
+    $clone_modal_action = '?controller=mapel&method=cloneGuru';
+    $clone_tahun_list = $tahun_list ?? [];
+    $clone_tahun_tujuan = (int) ($tahun_aktif['id_tahun_pelajaran'] ?? 0);
+    $clone_pilih_tujuan = false;
+    $clone_hidden_fields = ['id_mapel' => (int) $mapel['id_mapel']];
+    $clone_extra_html = '';
+    include '../app/views/partials/clone_modal.php';
+endif; ?>
 
 <?php include '../app/views/layouts/footer.php'; ?>

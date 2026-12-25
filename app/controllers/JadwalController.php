@@ -34,8 +34,56 @@ class JadwalController extends BaseController // Pastikan extends BaseController
     // (Sebelumnya Anda mungkin hanya mengirim $id_kelas saja)
     $jadwal = $this->model->getJadwalByKelas($id_kelas, $id_tahun);
 
+    require_once __DIR__ . '/../models/CloneTahunModel.php';
+    $cloneModel = new CloneTahunModel($this->db);
+    $tahun_list = $cloneModel->getSemuaTahun();
+
     require __DIR__ . '/../views/admin/jadwal/index.php';
 }
+
+    public function cloneJadwal()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: index.php?controller=jadwal&method=index');
+            exit;
+        }
+
+        if (isLevel($_SESSION['user']['level'], 7)) {
+            setFlash('danger', 'Anda tidak memiliki akses untuk melakukan cloning jadwal.');
+            header('Location: index.php?controller=jadwal&method=index');
+            exit;
+        }
+
+        $id_tahun_asal = (int) ($_POST['id_tahun_asal'] ?? 0);
+        $id_tahun_tujuan = (int) ($_POST['id_tahun_tujuan'] ?? 0);
+        $cakupan = $_POST['cakupan'] ?? 'kelas';
+        $id_kelas = isset($_POST['id_kelas']) ? (int) $_POST['id_kelas'] : 0;
+
+        $redirect = 'index.php?controller=jadwal&method=index' . ($id_kelas > 0 ? '&id_kelas=' . $id_kelas : '');
+
+        if ($id_tahun_asal <= 0 || $id_tahun_tujuan <= 0 || $id_tahun_asal === $id_tahun_tujuan) {
+            setFlash('danger', 'Pilih tahun pelajaran asal dan tujuan yang berbeda.');
+            header('Location: ' . $redirect);
+            exit;
+        }
+
+        $filterKelas = ($cakupan === 'semua') ? null : ($id_kelas > 0 ? $id_kelas : null);
+
+        require_once __DIR__ . '/../models/CloneTahunModel.php';
+        $cloneModel = new CloneTahunModel($this->db);
+        $hasil = $cloneModel->cloneJadwal($id_tahun_asal, $id_tahun_tujuan, $filterKelas);
+
+        $pesan = "Cloning jadwal selesai: {$hasil['berhasil']} ditambahkan, {$hasil['dilewati']} dilewati (bentrok/sudah ada)";
+        if ($hasil['tanpa_mapel_guru'] > 0) {
+            $pesan .= ", {$hasil['tanpa_mapel_guru']} dilewati karena Kelas & Guru mapel belum ada di tahun tujuan.";
+        } else {
+            $pesan .= '.';
+        }
+
+        setFlash($hasil['berhasil'] > 0 ? 'success' : 'warning', $pesan);
+        header('Location: ' . $redirect);
+        exit;
+    }
 
     public function create()
     {
