@@ -18,8 +18,11 @@
                 </div>
 
                 <?php if (!isLevel($id_level, 7)): ?>
-                    <div class="my-4 mx-4">
-                        <a href="?controller=mapel&method=create" class="btn btn-success mb-3">Tambah Mata Pelajaran</a>
+                    <div class="my-4 mx-4 d-flex flex-wrap gap-2">
+                        <a href="?controller=mapel&method=create" class="btn btn-success mb-0">Tambah Mata Pelajaran</a>
+                        <button type="button" class="btn btn-outline-info mb-0" data-bs-toggle="modal" data-bs-target="#modalCloneMapelAll">
+                            <i class="material-icons-round text-xs me-1 align-middle">content_copy</i> Clone Kelas & Guru
+                        </button>
                     </div>
                 <?php endif; ?>
                 <div class="card-body px-0 pb-2">
@@ -90,5 +93,18 @@
         });
     });
 </script>
+
+<?php if (!isLevel($id_level, 7)):
+    $clone_modal_id = 'modalCloneMapelAll';
+    $clone_modal_title = 'Clone Semua Kelas & Guru';
+    $clone_modal_desc = 'Salin seluruh pembagian Kelas & Guru pengampu (semua mapel) dari tahun pelajaran sebelumnya. Kombinasi yang sudah ada akan dilewati.';
+    $clone_modal_action = '?controller=mapel&method=cloneGuru';
+    $clone_tahun_list = $tahun_list ?? [];
+    $clone_tahun_tujuan = (int) ($tahun_aktif['id_tahun_pelajaran'] ?? 0);
+    $clone_pilih_tujuan = false;
+    $clone_hidden_fields = [];
+    $clone_extra_html = '';
+    include '../app/views/partials/clone_modal.php';
+endif; ?>
 
 <?php include '../app/views/layouts/footer.php'; ?>

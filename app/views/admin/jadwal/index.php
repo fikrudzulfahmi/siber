@@ -108,17 +108,23 @@
                 </div>
 
                 <div class="card-body px-4 py-4">
-                    <form action="" method="GET" class="d-flex">
+                    <form action="" method="GET" class="d-flex flex-wrap gap-2 align-items-center mb-3">
             <input type="hidden" name="controller" value="jadwal">
             <input type="hidden" name="method" value="index">
             
-            <select name="id_kelas" class="form-control border focus-ring focus-ring-success rounded-3 me-2 mb-3" onchange="this.form.submit()">
+            <select name="id_kelas" class="form-control border focus-ring focus-ring-success rounded-3 flex-grow-1" style="max-width: 320px;" onchange="this.form.submit()">
                 <?php foreach ($kelasList as $k): ?>
                     <option value="<?= sec_e($k['id_kelas']) ?>" <?= ($id_kelas == $k['id_kelas']) ? 'selected' : '' ?>>
                         <?= sec_e($k['kelas']) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
+
+            <?php if (!isLevel($id_level, 7)): ?>
+                <button type="button" class="btn btn-outline-info btn-sm mb-0" data-bs-toggle="modal" data-bs-target="#modalCloneJadwal">
+                    <i class="material-icons-round text-xs me-1 align-middle">content_copy</i> Clone dari Tahun Lain
+                </button>
+            <?php endif; ?>
         </form>
 
 
@@ -223,5 +229,22 @@
             });
         });
     </script>
+
+    <?php if (!isLevel($id_level, 7)):
+        $clone_modal_id = 'modalCloneJadwal';
+        $clone_modal_title = 'Clone Jadwal Pelajaran';
+        $clone_modal_desc = 'Salin jadwal dari tahun pelajaran sebelumnya ke tahun aktif. Pastikan Kelas & Guru mapel sudah di-clone terlebih dahulu. Jadwal bentrok akan dilewati.';
+        $clone_modal_action = '?controller=jadwal&method=cloneJadwal';
+        $clone_tahun_list = $tahun_list ?? [];
+        $clone_tahun_tujuan = (int) ($tahun_aktif['id_tahun_pelajaran'] ?? 0);
+        $clone_pilih_tujuan = false;
+        $clone_hidden_fields = ['id_kelas' => (int) $id_kelas];
+        $clone_extra_html = '<div class="mb-2"><label class="form-label text-xs fw-bold text-dark mb-1">Cakupan Cloning</label>'
+            . '<select name="cakupan" class="form-select form-select-sm border ps-2">'
+            . '<option value="kelas">Hanya kelas yang sedang dipilih</option>'
+            . '<option value="semua">Semua kelas</option>'
+            . '</select></div>';
+        include '../app/views/partials/clone_modal.php';
+    endif; ?>
 
     <?php include '../app/views/layouts/footer.php'; ?>

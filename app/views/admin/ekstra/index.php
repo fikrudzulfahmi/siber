@@ -24,9 +24,14 @@
                     <div class="bg-gradient-success shadow-success border-radius-lg pt-4 pb-3 d-flex justify-content-between align-items-center">
                         <h6 class="text-white text-capitalize ps-3 mb-0">Manajemen Ekstrakurikuler</h6>
                         <?php if (isAnyLevel($id_level, [1])): ?>
-                            <a href="?controller=ekstra&method=tambah" class="btn btn-sm btn-outline-white me-3" title="Tambah Ekstrakurikuler">
-                                Tambah Ekstra
-                            </a>
+                            <div class="d-flex flex-wrap gap-2 me-3">
+                                <button type="button" class="btn btn-sm btn-outline-white mb-0" data-bs-toggle="modal" data-bs-target="#modalCloneEkstra">
+                                    <i class="material-icons-round text-xs me-1 align-middle">content_copy</i> Clone dari Tahun Lain
+                                </button>
+                                <a href="?controller=ekstra&method=tambah" class="btn btn-sm btn-outline-white mb-0" title="Tambah Ekstrakurikuler">
+                                    Tambah Ekstra
+                                </a>
+                            </div>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -131,5 +136,21 @@
         </div>
     </div>
 </div>
+
+<?php if (isAnyLevel($id_level, [1])):
+    $clone_modal_id = 'modalCloneEkstra';
+    $clone_modal_title = 'Clone Ekstrakurikuler';
+    $clone_modal_desc = 'Salin daftar ekstrakurikuler beserta pembina/pengampunya dari tahun pelajaran sebelumnya ke tahun pelajaran aktif.';
+    $clone_modal_action = '?controller=ekstra&method=cloneEkstra';
+    $clone_tahun_list = $tahun_list ?? [];
+    $clone_tahun_tujuan = (int) ($activeTahun['id_tahun_pelajaran'] ?? 0);
+    $clone_pilih_tujuan = false;
+    $clone_hidden_fields = [];
+    $clone_extra_html = '<div class="form-check form-switch mt-2">'
+        . '<input class="form-check-input" type="checkbox" id="cloneEkstraAnggota" name="ikut_anggota" value="1">'
+        . '<label class="form-check-label text-xs text-dark" for="cloneEkstraAnggota">Ikut salin anggota siswa yang masih aktif di tahun tujuan</label>'
+        . '</div>';
+    include '../app/views/partials/clone_modal.php';
+endif; ?>
 
 <?php include '../app/views/layouts/footer.php'; ?>

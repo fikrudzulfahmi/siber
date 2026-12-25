@@ -129,6 +129,43 @@ class UrutkanSiswaController extends BaseController
         ]);
     }
 
+    public function cloneUrutan()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ?controller=urutkanSiswa&method=index');
+            exit;
+        }
+
+        $id_kelas = (int) ($_POST['id_kelas'] ?? 0);
+        $id_tahun_asal = (int) ($_POST['id_tahun_asal'] ?? 0);
+        $id_tahun_tujuan = (int) ($_POST['id_tahun_tujuan'] ?? 0);
+
+        $redirect = '?controller=urutkanSiswa&method=index&id_kelas=' . $id_kelas . '&id_tahun=' . $id_tahun_tujuan;
+
+        if (!$this->bolehKelas($id_kelas)) {
+            setFlash('danger', 'Anda tidak berhak mengubah urutan kelas ini.');
+            header('Location: ' . $redirect);
+            exit;
+        }
+
+        if ($id_tahun_asal <= 0 || $id_tahun_tujuan <= 0 || $id_tahun_asal === $id_tahun_tujuan) {
+            setFlash('danger', 'Pilih tahun pelajaran asal dan tujuan yang berbeda.');
+            header('Location: ' . $redirect);
+            exit;
+        }
+
+        require_once __DIR__ . '/../models/CloneTahunModel.php';
+        $cloneModel = new CloneTahunModel($this->db);
+        $hasil = $cloneModel->cloneUrutanSiswa($id_tahun_asal, $id_tahun_tujuan, $id_kelas);
+
+        setFlash(
+            $hasil['berhasil'] > 0 ? 'success' : 'warning',
+            "Cloning urutan siswa selesai: {$hasil['berhasil']} siswa diperbarui, {$hasil['dilewati']} tidak ditemukan di kelas tujuan."
+        );
+        header('Location: ' . $redirect);
+        exit;
+    }
+
     /** Admin/waka boleh semua kelas; walikelas hanya kelas yang diampu. */
     private function bolehKelas($id_kelas)
     {
