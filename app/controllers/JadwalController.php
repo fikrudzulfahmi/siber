@@ -9,9 +9,8 @@ class JadwalController extends BaseController // Pastikan extends BaseController
 
     public function __construct($pdo)
     {
-        // Jika BaseController punya constructor, panggil parent
-        // parent::__construct($pdo); 
-        
+        parent::__construct($pdo);
+
         $this->model = new JadwalModel($pdo);
     }
 
