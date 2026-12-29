@@ -243,7 +243,10 @@ function activityLogSusunAktivitas($controller, $method)
 function activityLogCatat($pdo, $controller, $method)
 {
     try {
-        // Jangan banjiri log dengan aktivitas membuka menu log itu sendiri
+        // Jangan banjiri log dengan polling QR WhatsApp atau membuka menu log itu sendiri
+        if ($controller === 'status' && $method === 'qr') {
+            return;
+        }
         if ($controller === 'activityLog' && !in_array($method, ['hapus', 'bersihkan'], true)) {
             return;
         }

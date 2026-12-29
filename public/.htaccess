@@ -40,4 +40,12 @@ RewriteRule ^uploads/.*\.(php[0-9]?|phtml|phar|pht|cgi|pl|py|sh|asp|aspx|jsp)$ -
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
     Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+    <If "%{REQUEST_URI} =~ m#(api/sessions|qr)#i || %{QUERY_STRING} =~ m#(api/sessions|action=qr|method=qr|\bqr\b)#i">
+        Header always set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+        Header always set CDN-Cache-Control "no-store"
+        Header always set Cloudflare-CDN-Cache-Control "no-store"
+        Header always set Pragma "no-cache"
+        Header always set Expires "0"
+    </If>
 </IfModule>
