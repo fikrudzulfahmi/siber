@@ -218,6 +218,8 @@ function activityLogSusunAktivitas($controller, $method)
         'verifikasi'      => ['Ubah', 'Verifikasi ' . $modul],
         'activate'        => ['Ubah', 'Aktifkan ' . $modul],
         'luluskan'        => ['Ubah', 'Luluskan siswa (' . $modul . ')'],
+        'waStop'          => ['Ubah', 'Putuskan koneksi WhatsApp Gateway'],
+        'waRestart'       => ['Ubah', 'Hubungkan ulang / Reset QR WhatsApp Gateway'],
     ];
 
     if (isset($peta[$method])) {
@@ -243,8 +245,8 @@ function activityLogSusunAktivitas($controller, $method)
 function activityLogCatat($pdo, $controller, $method)
 {
     try {
-        // Jangan banjiri log dengan polling QR WhatsApp atau membuka menu log itu sendiri
-        if ($controller === 'status' && $method === 'qr') {
+        // Jangan banjiri log dengan polling QR/sesi WhatsApp atau membuka menu log itu sendiri
+        if ($controller === 'status' && in_array($method, ['qr', 'waSession'], true)) {
             return;
         }
         if ($controller === 'activityLog' && !in_array($method, ['hapus', 'bersihkan'], true)) {
