@@ -5,10 +5,11 @@
  * Menampilkan kondisi dua layanan yang berjalan di server lokal sekolah,
  * diambil lewat Cloudflare Tunnel oleh SERVER (bukan browser), memakai token
  * yang tersimpan di config/ (di luar webroot). Token tidak pernah dikirim ke
- * browser, dan hanya endpoint baca yang dipanggil.
+ * browser.
  *
  *   - Presensi : finger/ping.php            (node, tarikan terakhir, mesin)
- *   - WhatsApp : <engine>/api/sessions, /api/messages, /api/logs, qr
+ *   - WhatsApp : <engine>/api/sessions, /api/messages, /api/logs, qr,
+ *                serta kontrol sesi (waSession, waStop, waRestart)
  */
 
 class StatusController
@@ -47,11 +48,11 @@ class StatusController
             header('Content-Type: application/json; charset=utf-8');
         }
 
-        $cfg      = $this->cfg('wa_local.php');
-        $base     = rtrim(trim((string) ($cfg['base_url'] ?? '')), '/');
-        $tok      = trim((string) ($cfg['token'] ?? ''));
-        $namaSesi = trim((string) ($cfg['session'] ?? 'utama'));
-        $timeout  = (int) ($cfg['timeout'] ?? 6);
+        $cfg      = $this->bacaKonfigWa();
+        $base     = $cfg['base'];
+        $tok      = $cfg['token'];
+        $namaSesi = $cfg['session'];
+        $timeout  = $cfg['timeout'];
 
         if ($base === '' || $tok === '') {
             echo json_encode([
@@ -73,7 +74,255 @@ class StatusController
         echo json_encode($res, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
+    /**
+     * Endpoint JSON untuk polling status sesi WhatsApp tanpa cache.
+     * Dipanggil browser tiap 2 detik setelah aksi kontrol koneksi.
+     */
+    public function waSession(): void
+    {
+        $this->kirimHeaderAntiCache();
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=utf-8');
+        }
+
+        $cfg      = $this->bacaKonfigWa();
+        $base     = $cfg['base'];
+        $tok      = $cfg['token'];
+        $namaSesi = $cfg['session'];
+        $timeout  = $cfg['timeout'];
+
+        if ($base === '' || $tok === '') {
+            echo json_encode([
+                'ok'            => false,
+                'session'       => $namaSesi,
+                'status'        => 'unconfigured',
+                'qr'            => null,
+                'qr_updated_at' => null,
+                'updated_at'    => null,
+                'last_error'    => null,
+                'phone'         => null,
+                'last_seen_at'  => null,
+                'sent_today'    => 0,
+                'daily_quota'   => 0,
+                'fetched_at'    => date('Y-m-d H:i:s'),
+                'error'         => 'config/wa_local.php belum diisi (base_url / token).',
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $res = $this->ambilStatusSesi($base, $tok, $namaSesi, $timeout);
+        echo json_encode($res, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * Putuskan socket WhatsApp tanpa menghapus folder auth / kredensial.
+     * Tidak pernah memanggil /logout.
+     */
+    public function waStop(): void
+    {
+        $this->kirimHeaderAntiCache();
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=utf-8');
+        }
+
+        if ($this->metodeHttp() !== 'POST') {
+            if (!headers_sent()) {
+                http_response_code(405);
+            }
+            echo json_encode([
+                'ok'     => false,
+                'action' => 'stop',
+                'error'  => 'Metode tidak diizinkan. Gunakan POST.',
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $cfg      = $this->bacaKonfigWa();
+        $base     = $cfg['base'];
+        $tok      = $cfg['token'];
+        $namaSesi = $cfg['session'];
+        $timeout  = $cfg['timeout'];
+
+        if ($base === '' || $tok === '') {
+            echo json_encode([
+                'ok'      => false,
+                'action'  => 'stop',
+                'session' => $namaSesi,
+                'error'   => 'config/wa_local.php belum diisi (base_url / token).',
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $url = $this->tambahCacheBuster($base . '/api/sessions/' . rawurlencode($namaSesi) . '/stop');
+        $res = $this->kirimJsonPost($url, $tok, [], max($timeout, 10));
+
+        if (!$res['ok']) {
+            $code = (int) ($res['http_code'] ?? 0);
+            if ($code === 404 || $code === 405) {
+                if (!headers_sent()) {
+                    http_response_code(501);
+                }
+                echo json_encode([
+                    'ok'          => false,
+                    'unsupported' => true,
+                    'http_code'   => $code,
+                    'action'      => 'stop',
+                    'session'     => $namaSesi,
+                    'error'       => 'Endpoint POST /api/sessions/' . $namaSesi . '/stop belum tersedia di WA Gateway engine. Kredensial tetap aman (/logout tidak dipanggil). Tambahkan endpoint /stop di engine atau gunakan "Hubungkan ulang".',
+                ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                return;
+            }
+
+            echo json_encode([
+                'ok'         => false,
+                'http_code'  => $code,
+                'action'     => 'stop',
+                'session'    => $namaSesi,
+                'last_error' => $res['last_error'] ?? null,
+                'error'      => $res['error'] ?? 'Gagal memutuskan koneksi WhatsApp.',
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $data          = $this->ekstrakDataRespons($res['data'] ?? []);
+        $respStatus    = trim((string) ($data['live_status'] ?? ($data['status'] ?? '')));
+        $respLastError = $this->ekstrakLastError($res['data'] ?? [], $data);
+
+        echo json_encode([
+            'ok'         => true,
+            'action'     => 'stop',
+            'session'    => $namaSesi,
+            'status'     => $respStatus !== '' ? $respStatus : 'disconnected',
+            'last_error' => $respLastError,
+            'message'    => 'Koneksi WhatsApp diputuskan tanpa menghapus sesi.',
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * Hubungkan ulang WhatsApp.
+     * - fresh=false : reconnect tanpa menghapus kredensial.
+     * - fresh=true  : reset QR (minta QR baru).
+     * Tidak pernah memanggil /logout.
+     */
+    public function waRestart(): void
+    {
+        $this->kirimHeaderAntiCache();
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=utf-8');
+        }
+
+        if ($this->metodeHttp() !== 'POST') {
+            if (!headers_sent()) {
+                http_response_code(405);
+            }
+            echo json_encode([
+                'ok'     => false,
+                'action' => 'restart',
+                'error'  => 'Metode tidak diizinkan. Gunakan POST.',
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $cfg      = $this->bacaKonfigWa();
+        $base     = $cfg['base'];
+        $tok      = $cfg['token'];
+        $namaSesi = $cfg['session'];
+        $timeout  = $cfg['timeout'];
+
+        if ($base === '' || $tok === '') {
+            echo json_encode([
+                'ok'      => false,
+                'action'  => 'restart',
+                'session' => $namaSesi,
+                'error'   => 'config/wa_local.php belum diisi (base_url / token).',
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $body     = $this->bacaBodyJson();
+        $rawFresh = $body['fresh'] ?? false;
+        $fresh    = ($rawFresh === true || $rawFresh === 'true' || $rawFresh === 1 || $rawFresh === '1');
+        $action   = $fresh ? 'reset_qr' : 'reconnect';
+
+        $url = $this->tambahCacheBuster($base . '/api/sessions/' . rawurlencode($namaSesi) . '/restart');
+        $res = $this->kirimJsonPost($url, $tok, ['fresh' => $fresh], max($timeout, 10));
+
+        if (!$res['ok']) {
+            echo json_encode([
+                'ok'         => false,
+                'http_code'  => (int) ($res['http_code'] ?? 0),
+                'action'     => $action,
+                'fresh'      => $fresh,
+                'session'    => $namaSesi,
+                'last_error' => $res['last_error'] ?? null,
+                'error'      => $res['error'] ?? 'Gagal menghubungi ulang WA Gateway.',
+            ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            return;
+        }
+
+        $data          = $this->ekstrakDataRespons($res['data'] ?? []);
+        $respStatus    = trim((string) ($data['live_status'] ?? ($data['status'] ?? '')));
+        $respLastError = $this->ekstrakLastError($res['data'] ?? [], $data);
+
+        echo json_encode([
+            'ok'         => true,
+            'action'     => $action,
+            'fresh'      => $fresh,
+            'session'    => $namaSesi,
+            'status'     => $respStatus !== '' ? $respStatus : 'connecting',
+            'last_error' => $respLastError,
+            'message'    => $fresh
+                ? 'Reset QR dimulai. Menunggu QR baru...'
+                : 'Menghubungkan ulang WhatsApp tanpa menghapus kredensial...',
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
     /* ------------------------------------------------------------------ */
+
+    protected function metodeHttp(): string
+    {
+        return strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    }
+
+    protected function bacaBodyJson(): array
+    {
+        $raw = @file_get_contents('php://input');
+        if (is_string($raw) && trim($raw) !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+        return is_array($_POST ?? null) ? $_POST : [];
+    }
+
+    private function bacaKonfigWa(): array
+    {
+        $cfg = $this->cfg('wa_local.php');
+        return [
+            'base'    => rtrim(trim((string) ($cfg['base_url'] ?? '')), '/'),
+            'token'   => trim((string) ($cfg['token'] ?? '')),
+            'session' => trim((string) ($cfg['session'] ?? 'utama')),
+            'timeout' => (int) ($cfg['timeout'] ?? 6),
+        ];
+    }
+
+    private function ekstrakDataRespons(array $raw): array
+    {
+        if (is_array($raw['data'] ?? null)) {
+            return $raw['data'];
+        }
+        return $raw;
+    }
+
+    private function ekstrakLastError(array $raw, array $data): ?string
+    {
+        $val = $data['last_error'] ?? ($raw['last_error'] ?? null);
+        if ($val === null || $val === '') {
+            return null;
+        }
+        return trim((string) $val);
+    }
 
     private function kirimHeaderAntiCache(): void
     {
@@ -161,6 +410,180 @@ class StatusController
             @file_put_contents($cache, (string) $raw);
         }
         return ['ok' => true, 'data' => $j, 'cached' => false, 'http_code' => $code];
+    }
+
+    /**
+     * POST JSON ke WA Gateway tanpa cache apa pun.
+     * Tetap men-decode JSON respons walau HTTP >= 400 agar error/last_error terbaca.
+     *
+     * @return array{ok:bool,data?:array,error?:string,last_error?:?string,http_code?:int}
+     */
+    private function kirimJsonPost(string $url, string $token, array $payload = [], int $timeout = 10): array
+    {
+        $body = empty($payload)
+            ? '{}'
+            : (string) json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        $headers = [
+            'X-Token: ' . $token,
+            'Content-Type: application/json',
+            'Accept: application/json',
+            'Cache-Control: no-cache, no-store',
+            'Pragma: no-cache',
+        ];
+
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => $body,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT        => $timeout,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_HTTPHEADER     => $headers,
+        ]);
+        $raw  = curl_exec($ch);
+        $err  = curl_error($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($raw === false) {
+            return ['ok' => false, 'error' => 'Tidak bisa menghubungi layanan (cURL: ' . $err . ')'];
+        }
+
+        $j = json_decode((string) $raw, true);
+        $lastErr = null;
+        $msgErr  = null;
+        if (is_array($j)) {
+            $d = $this->ekstrakDataRespons($j);
+            $lastErr = $this->ekstrakLastError($j, $d);
+            $rawMsg = $j['error'] ?? ($j['message'] ?? ($d['error'] ?? ($d['message'] ?? null)));
+            if ($rawMsg !== null && $rawMsg !== '') {
+                $msgErr = trim((string) $rawMsg);
+            }
+        }
+
+        if ($code === 401) {
+            return [
+                'ok'         => false,
+                'http_code'  => $code,
+                'last_error' => $lastErr,
+                'error'      => 'Token ditolak (401). Periksa config/*.php di hosting dan token di server lokal.',
+            ];
+        }
+        if ($code >= 400) {
+            return [
+                'ok'         => false,
+                'http_code'  => $code,
+                'last_error' => $lastErr,
+                'error'      => $msgErr !== null ? $msgErr : ('Layanan membalas HTTP ' . $code),
+            ];
+        }
+        if (!is_array($j)) {
+            return [
+                'ok'        => false,
+                'http_code' => $code,
+                'error'     => 'Balasan bukan JSON (HTTP ' . $code . ')',
+            ];
+        }
+        if (array_key_exists('ok', $j) && $j['ok'] === false) {
+            return [
+                'ok'         => false,
+                'http_code'  => $code,
+                'data'       => $j,
+                'last_error' => $lastErr,
+                'error'      => $msgErr !== null ? $msgErr : 'Perintah ditolak oleh WA Gateway.',
+            ];
+        }
+
+        return ['ok' => true, 'data' => $j, 'http_code' => $code, 'last_error' => $lastErr];
+    }
+
+    /**
+     * Ambil status sesi lengkap dari GET /api/sessions tanpa cache.
+     * Bila status aktual adalah "qr", panggil juga /qr agar QR dan qr_updated_at segar.
+     */
+    private function ambilStatusSesi(string $base, string $tok, string $namaSesi, int $timeout): array
+    {
+        $sesiRes = $this->ambilJson($this->tambahCacheBuster($base . '/api/sessions'), $tok, $timeout, false);
+        if (!$sesiRes['ok']) {
+            return [
+                'ok'            => false,
+                'session'       => $namaSesi,
+                'status'        => '',
+                'qr'            => null,
+                'qr_updated_at' => null,
+                'updated_at'    => null,
+                'last_error'    => null,
+                'phone'         => null,
+                'last_seen_at'  => null,
+                'sent_today'    => 0,
+                'daily_quota'   => 0,
+                'fetched_at'    => date('Y-m-d H:i:s'),
+                'error'         => $sesiRes['error'] ?? 'Gagal mengambil status sesi.',
+            ];
+        }
+
+        $daftar = $sesiRes['data']['data'] ?? [];
+        $sesi = null;
+        foreach ((array) $daftar as $s) {
+            if (is_array($s) && ($s['name'] ?? '') === $namaSesi) {
+                $sesi = $s;
+                break;
+            }
+        }
+        if ($sesi === null && !empty($daftar[0]) && is_array($daftar[0])) {
+            $sesi = $daftar[0];
+        }
+
+        $status      = is_array($sesi) ? trim((string) ($sesi['live_status'] ?? ($sesi['status'] ?? ''))) : '';
+        $lastError   = is_array($sesi) ? $this->ekstrakLastError($sesi, $sesi) : null;
+        $phone       = is_array($sesi) && isset($sesi['phone']) && $sesi['phone'] !== '' ? (string) $sesi['phone'] : null;
+        $lastSeenAt  = is_array($sesi) && isset($sesi['last_seen_at']) && $sesi['last_seen_at'] !== '' ? (string) $sesi['last_seen_at'] : null;
+        $sentToday   = is_array($sesi) ? (int) ($sesi['sent_today'] ?? 0) : 0;
+        $dailyQuota  = is_array($sesi) ? (int) ($sesi['daily_quota'] ?? 0) : 0;
+        $qrVal       = null;
+        $qrUpdatedAt = null;
+        $error       = null;
+
+        if (strtolower($status) === 'qr') {
+            $qrRes = $this->ambilQrTerkini($base, $tok, $namaSesi, $timeout);
+            if ($qrRes['ok']) {
+                if (strtolower($qrRes['status']) === 'qr') {
+                    $qrVal       = $qrRes['qr'];
+                    $qrUpdatedAt = $qrRes['qr_updated_at'];
+                } else {
+                    if ($qrRes['status'] !== '') {
+                        $status = $qrRes['status'];
+                    }
+                    $qrVal       = null;
+                    $qrUpdatedAt = null;
+                }
+            } else {
+                $error = $qrRes['error'] ?? null;
+            }
+        }
+
+        if (strtolower($status) !== 'qr') {
+            $qrVal       = null;
+            $qrUpdatedAt = null;
+        }
+
+        return [
+            'ok'            => true,
+            'session'       => $namaSesi,
+            'status'        => $status,
+            'qr'            => $qrVal,
+            'qr_updated_at' => $qrUpdatedAt,
+            'updated_at'    => $qrUpdatedAt,
+            'last_error'    => $lastError,
+            'phone'         => $phone,
+            'last_seen_at'  => $lastSeenAt,
+            'sent_today'    => $sentToday,
+            'daily_quota'   => $dailyQuota,
+            'fetched_at'    => date('Y-m-d H:i:s'),
+            'error'         => $error,
+        ];
     }
 
     /**
