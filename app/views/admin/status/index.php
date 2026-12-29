@@ -29,7 +29,7 @@ $statusVerifikasi = [
                 <h5 class="mb-0">Status Layanan</h5>
                 <p class="text-sm text-secondary mb-0">
                     Presensi &amp; WhatsApp Gateway — diperbarui server pada <?= sec_e($data['diambil'] ?? '-') ?>
-                    (otomatis 30 detik)
+                    (otomatis 30 detik, QR tiap 4 detik)
                 </p>
             </div>
             <a href="?controller=status&method=index" class="btn btn-sm btn-outline-primary mb-0">Muat ulang</a>
@@ -108,9 +108,13 @@ $statusVerifikasi = [
                     <div class="d-flex justify-content-between align-items-center">
                         <h6 class="mb-0"><i class="material-icons text-sm me-1">chat</i> WhatsApp Gateway</h6>
                         <?php
-                        $statusSesi = $sesi['live_status'] ?? ($sesi['status'] ?? null);
-                        echo $badge($statusSesi === 'connected', 'TERHUBUNG', strtoupper((string) ($statusSesi ?? 'TIDAK DIKETAHUI')));
+                        $statusSesi = (string) ($sesi['live_status'] ?? ($sesi['status'] ?? ''));
+                        $isConnected = strtolower($statusSesi) === 'connected';
+                        $isQr = strtolower($statusSesi) === 'qr' && !empty($w['qr']);
+                        $qrUpdatedAt = $w['qr_updated_at'] ?? null;
+                        $badgeLabel = $isConnected ? 'TERHUBUNG' : strtoupper($statusSesi !== '' ? $statusSesi : 'TIDAK DIKETAHUI');
                         ?>
+                        <span id="wa-status-badge" class="badge <?= $isConnected ? 'bg-success' : 'bg-danger' ?>">● <?= sec_e($badgeLabel) ?></span>
                     </div>
                 </div>
                 <div class="card-body pt-3">
@@ -143,17 +147,22 @@ $statusVerifikasi = [
                             </div>
                         <?php endif; ?>
 
-                        <?php if (!empty($w['qr'])): ?>
+                        <div id="wa-qr-container" class="<?= $isQr ? '' : 'd-none' ?>">
                             <hr class="horizontal dark my-2">
                             <p class="text-xs text-uppercase text-secondary mb-2">Pindai QR untuk menyambungkan</p>
                             <div class="text-center">
-                                <img src="<?= sec_e($w['qr']) ?>" alt="QR WhatsApp"
-                                     style="width:100%;max-width:260px;background:#fff;padding:8px;border-radius:10px;">
+                                <img id="wa-qr-img" src="<?= $isQr ? sec_e($w['qr']) : '' ?>" alt="QR WhatsApp"
+                                     width="260" height="260"
+                                     style="width:100%;max-width:260px;aspect-ratio:1/1;object-fit:contain;background:#fff;padding:8px;border-radius:10px;">
                             </div>
+                            <p id="wa-qr-updated" class="text-xs text-secondary text-center mt-1 mb-0">
+                                <?= $qrUpdatedAt ? 'Diperbarui: ' . sec_e($qrUpdatedAt) : '' ?>
+                            </p>
                             <p class="text-xs text-secondary text-center mt-2 mb-0">
                                 Buka WhatsApp di HP → Perangkat tertaut → Tautkan perangkat.
                             </p>
-                        <?php endif; ?>
+                        </div>
+                        <div id="wa-qr-status-msg" class="alert alert-info text-xs text-center mt-2 mb-0 d-none"></div>
                     <?php endif; ?>
                 </div>
             </div>
@@ -234,7 +243,178 @@ $statusVerifikasi = [
 </div>
 
 <script>
-  setTimeout(function () { window.location.reload(); }, 30000);
+  (function () {
+    const QR_POLL_MS = 4000;
+    const PAGE_RELOAD_MS = 30000;
+    const CLEAR_STATUSES = new Set(['connected', 'disconnected', 'timedout', 'logged_out']);
+    const STATUS_MESSAGES = {
+      connected: 'WhatsApp terhubung.',
+      disconnected: 'WhatsApp terputus. Menunggu koneksi ulang...',
+      timedout: 'Sesi QR kedaluwarsa (timedOut). Menunggu QR baru...',
+      logged_out: 'Sesi WhatsApp keluar (logged_out).'
+    };
+
+    const badgeEl = document.getElementById('wa-status-badge');
+    const qrContainer = document.getElementById('wa-qr-container');
+    const qrImg = document.getElementById('wa-qr-img');
+    const qrUpdatedEl = document.getElementById('wa-qr-updated');
+    const statusMsgEl = document.getElementById('wa-qr-status-msg');
+
+    let lastStatus = <?= sec_js((string) ($statusSesi ?? '')) ?>;
+    let lastQrValue = <?= sec_js($isQr ? (string) $w['qr'] : null) ?>;
+    let lastQrUpdatedAt = <?= sec_js($isQr && !empty($qrUpdatedAt) ? (string) $qrUpdatedAt : null) ?>;
+    let inFlight = false;
+    let reloadTimer = null;
+    let connectedReloadTimer = null;
+
+    function buildQrSrc(qr) {
+      if (qr.startsWith('data:')) {
+        return qr;
+      }
+      return `${qr}${qr.includes('?') ? '&' : '?'}_=${Date.now()}`;
+    }
+
+    function schedulePageReload() {
+      if (reloadTimer !== null || connectedReloadTimer !== null) {
+        return;
+      }
+      reloadTimer = setTimeout(function () {
+        reloadTimer = null;
+        if (String(lastStatus).toLowerCase() !== 'qr') {
+          window.location.reload();
+        }
+      }, PAGE_RELOAD_MS);
+    }
+
+    function cancelPageReload() {
+      if (reloadTimer !== null) {
+        clearTimeout(reloadTimer);
+        reloadTimer = null;
+      }
+    }
+
+    function updateBadge(status) {
+      if (!badgeEl || !status) {
+        return;
+      }
+      const isConn = status.toLowerCase() === 'connected';
+      badgeEl.className = 'badge ' + (isConn ? 'bg-success' : 'bg-danger');
+      badgeEl.textContent = '● ' + (isConn ? 'TERHUBUNG' : status.toUpperCase());
+    }
+
+    function clearQr(statusLower) {
+      if (qrImg) {
+        qrImg.removeAttribute('src');
+      }
+      if (qrContainer) {
+        qrContainer.classList.add('d-none');
+      }
+      if (qrUpdatedEl) {
+        qrUpdatedEl.textContent = '';
+      }
+      lastQrValue = null;
+      lastQrUpdatedAt = null;
+
+      if (statusMsgEl) {
+        const msg = STATUS_MESSAGES[statusLower];
+        if (msg) {
+          statusMsgEl.textContent = msg;
+          statusMsgEl.classList.remove('d-none');
+        } else {
+          statusMsgEl.textContent = '';
+          statusMsgEl.classList.add('d-none');
+        }
+      }
+    }
+
+    async function pollQr() {
+      if (inFlight || document.hidden || !qrContainer || !qrImg) {
+        return;
+      }
+      inFlight = true;
+      try {
+        const url = `index.php?controller=status&method=qr&action=qr&_=${Date.now()}`;
+        const res = await fetch(url, {
+          cache: 'no-store',
+          headers: {
+            'Cache-Control': 'no-cache',
+            'X-Requested-With': 'fetch'
+          }
+        });
+        if (!res.ok) {
+          return;
+        }
+        const payload = await res.json();
+        if (!payload || typeof payload !== 'object') {
+          return;
+        }
+
+        const prevStatusLower = String(lastStatus || '').toLowerCase();
+        const status = typeof payload.status === 'string' ? payload.status.trim() : '';
+        const statusLower = status.toLowerCase();
+        const qrVal = (typeof payload.qr === 'string' && payload.qr.trim() !== '') ? payload.qr.trim() : null;
+        const qrUpdatedAt = payload.qr_updated_at || payload.updated_at || null;
+
+        if (payload.ok && status !== '') {
+          updateBadge(status);
+          lastStatus = status;
+        }
+
+        if (statusLower === 'qr' && qrVal) {
+          cancelPageReload();
+          if (statusMsgEl) {
+            statusMsgEl.textContent = '';
+            statusMsgEl.classList.add('d-none');
+          }
+          qrContainer.classList.remove('d-none');
+
+          const changed = (qrUpdatedAt !== lastQrUpdatedAt) || (qrVal !== lastQrValue) || !qrImg.getAttribute('src');
+          if (changed) {
+            if (qrVal.startsWith('data:') && qrVal === lastQrValue && qrUpdatedAt !== lastQrUpdatedAt) {
+              qrImg.removeAttribute('src');
+              void qrImg.offsetWidth;
+            }
+            qrImg.src = buildQrSrc(qrVal);
+            lastQrValue = qrVal;
+            lastQrUpdatedAt = qrUpdatedAt;
+          }
+
+          if (qrUpdatedEl) {
+            qrUpdatedEl.textContent = qrUpdatedAt ? `Diperbarui: ${qrUpdatedAt}` : '';
+          }
+        } else if (payload.ok || CLEAR_STATUSES.has(statusLower) || statusLower !== 'qr') {
+          if (payload.ok && (CLEAR_STATUSES.has(statusLower) || statusLower !== 'qr' || !qrVal)) {
+            clearQr(statusLower);
+            if (prevStatusLower === 'qr' && statusLower === 'connected' && connectedReloadTimer === null) {
+              cancelPageReload();
+              connectedReloadTimer = setTimeout(function () {
+                window.location.reload();
+              }, 2000);
+            } else {
+              schedulePageReload();
+            }
+          }
+        }
+      } catch (err) {
+        if (window.console && typeof window.console.warn === 'function') {
+          console.warn('Gagal polling QR WhatsApp:', err);
+        }
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    if (String(lastStatus).toLowerCase() !== 'qr') {
+      schedulePageReload();
+    }
+
+    setInterval(pollQr, QR_POLL_MS);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) {
+        pollQr();
+      }
+    });
+  })();
 </script>
 
 <?php require_once __DIR__ . '/../../layouts/footer.php'; ?>
