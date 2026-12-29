@@ -76,8 +76,11 @@
         <div class="col-md-8">
             <div class="card my-4">
                 <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-success shadow-success border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white ps-3">Daftar Riwayat Periode Rapor</h6>
+                    <div class="bg-gradient-success shadow-success border-radius-lg pt-4 pb-3 d-flex flex-wrap justify-content-between align-items-center gap-2 pe-3">
+                        <h6 class="text-white ps-3 mb-0">Daftar Riwayat Periode Rapor</h6>
+                        <button type="button" class="btn btn-sm btn-outline-white mb-0" data-bs-toggle="modal" data-bs-target="#modalCloneSettingRapor">
+                            <i class="material-icons-round text-xs me-1 align-middle">content_copy</i> Clone Setting Rapor
+                        </button>
                     </div>
                 </div>
                 <div class="card-body px-0 pb-2">
@@ -149,5 +152,18 @@
         </div>
     </div>
 </div>
+
+<?php
+$clone_modal_id = 'modalCloneSettingRapor';
+$clone_modal_title = 'Clone Setting Rapor';
+$clone_modal_desc = 'Salin konfigurasi jenis rapor, opsi kenaikan kelas, dan ukuran kertas dari tahun pelajaran sebelumnya. Hasil clone dibuat dalam status Non-Aktif & Terkunci agar aman.';
+$clone_modal_action = '?controller=adminRapor&method=cloneSetting';
+$clone_tahun_list = $tahun_pelajaran ?? [];
+$clone_tahun_tujuan = 0;
+$clone_pilih_tujuan = true;
+$clone_hidden_fields = [];
+$clone_extra_html = '';
+include '../app/views/partials/clone_modal.php';
+?>
 
 <?php include '../app/views/layouts/footer.php'; ?>

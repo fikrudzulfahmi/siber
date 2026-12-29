@@ -672,6 +672,10 @@ class RaporController extends BaseController
 
         $mapelList = $this->raporModel->getMapelKelas($id_kelas, $id_tahun);
 
+        require_once __DIR__ . '/../models/CloneTahunModel.php';
+        $cloneModel = new CloneTahunModel($this->db);
+        $tahun_list = $cloneModel->getSemuaTahun();
+
         $data = [
             'title'        => 'Urutan Mapel Rapor',
             'setting'      => $setting,
@@ -680,9 +684,45 @@ class RaporController extends BaseController
             'id_kelas'     => $id_kelas,
             'id_tahun'     => $id_tahun,
             'mapelList'    => $mapelList,
+            'tahun_list'   => $tahun_list,
         ];
 
         include '../app/views/admin/rapor/urutkan_mapel.php';
+    }
+
+    public function clone_urutan_mapel()
+    {
+        sec_require_level([1, 5], 'Akses ditolak.');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: index.php?controller=rapor&method=urutkan_mapel');
+            exit;
+        }
+
+        $id_tahun_asal = (int) ($_POST['id_tahun_asal'] ?? 0);
+        $id_tahun_tujuan = (int) ($_POST['id_tahun_tujuan'] ?? 0);
+        $cakupan = $_POST['cakupan'] ?? 'kelas';
+        $id_kelas = (int) ($_POST['id_kelas'] ?? 0);
+
+        $redirect = 'index.php?controller=rapor&method=urutkan_mapel' . ($id_kelas > 0 ? '&id_kelas=' . $id_kelas : '');
+
+        if ($id_tahun_asal <= 0 || $id_tahun_tujuan <= 0 || $id_tahun_asal === $id_tahun_tujuan) {
+            setFlash('danger', 'Pilih tahun pelajaran asal dan tujuan yang berbeda.');
+            header('Location: ' . $redirect);
+            exit;
+        }
+
+        $filterKelas = ($cakupan === 'semua') ? null : ($id_kelas > 0 ? $id_kelas : null);
+
+        require_once __DIR__ . '/../models/CloneTahunModel.php';
+        $cloneModel = new CloneTahunModel($this->db);
+        $hasil = $cloneModel->cloneUrutanMapel($id_tahun_asal, $id_tahun_tujuan, $filterKelas);
+
+        setFlash(
+            $hasil['berhasil'] > 0 ? 'success' : 'warning',
+            "Cloning Urutan Mapel Rapor selesai: {$hasil['berhasil']} mapel diperbarui, {$hasil['dilewati']} tidak cocok/belum ada."
+        );
+        header('Location: ' . $redirect);
+        exit;
     }
 
     public function simpan_urutan_mapel()

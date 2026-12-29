@@ -47,7 +47,50 @@ class EkstraController
         $raporAktif = $this->model->getActiveRapor();
         $is_locked = (!$raporAktif || (isset($raporAktif['is_locked']) && $raporAktif['is_locked'] == 1));
 
+        require_once __DIR__ . '/../models/CloneTahunModel.php';
+        $cloneModel = new CloneTahunModel($this->db);
+        $tahun_list = $cloneModel->getSemuaTahun();
+
         require __DIR__ . '/../views/admin/ekstra/index.php';
+    }
+
+    public function cloneEkstra()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header("Location: ?controller=ekstra&method=index");
+            exit;
+        }
+
+        if (!isAnyLevel($_SESSION['user']['level'], [1])) {
+            setFlash('danger', 'Akses ditolak: hanya Administrator yang dapat melakukan cloning ekstrakurikuler.');
+            header("Location: ?controller=ekstra&method=index");
+            exit;
+        }
+
+        $id_tahun_asal = (int) ($_POST['id_tahun_asal'] ?? 0);
+        $id_tahun_tujuan = (int) ($_POST['id_tahun_tujuan'] ?? 0);
+        $ikut_anggota = !empty($_POST['ikut_anggota']);
+
+        if ($id_tahun_asal <= 0 || $id_tahun_tujuan <= 0 || $id_tahun_asal === $id_tahun_tujuan) {
+            setFlash('danger', 'Pilih tahun pelajaran asal dan tujuan yang berbeda.');
+            header("Location: ?controller=ekstra&method=index");
+            exit;
+        }
+
+        require_once __DIR__ . '/../models/CloneTahunModel.php';
+        $cloneModel = new CloneTahunModel($this->db);
+        $hasil = $cloneModel->cloneEkstra($id_tahun_asal, $id_tahun_tujuan, $ikut_anggota);
+
+        $pesan = "Cloning Ekstra selesai: {$hasil['berhasil']} ekstra ditambahkan, {$hasil['dilewati']} dilewati (sudah ada)";
+        if ($ikut_anggota) {
+            $pesan .= ", {$hasil['anggota_berhasil']} anggota siswa ikut disalin.";
+        } else {
+            $pesan .= '.';
+        }
+
+        setFlash(($hasil['berhasil'] > 0 || $hasil['anggota_berhasil'] > 0) ? 'success' : 'warning', $pesan);
+        header("Location: ?controller=ekstra&method=index");
+        exit;
     }
 
     /**

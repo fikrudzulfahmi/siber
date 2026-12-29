@@ -14,6 +14,8 @@ class MapelController extends BaseController
     {
         $model = new Mapel($this->db);
         $mapel = $model->getAll();
+        $tahun_aktif = $model->getActiveTahunPelajaran();
+        $tahun_list = $this->db->query("SELECT id_tahun_pelajaran, tahun_pelajaran, semester, status FROM tahun_pelajaran ORDER BY id_tahun_pelajaran DESC")->fetchAll(PDO::FETCH_ASSOC);
 
         require __DIR__ . '/../views/admin/mapel/index.php';
     }
@@ -55,8 +57,48 @@ class MapelController extends BaseController
 
         $users = $this->db->query("SELECT id_employe, nama FROM employe")->fetchAll(PDO::FETCH_ASSOC);
         $kelas = $this->db->query("SELECT id_kelas, kelas FROM kelas")->fetchAll(PDO::FETCH_ASSOC);
+        $tahun_list = $this->db->query("SELECT id_tahun_pelajaran, tahun_pelajaran, semester, status FROM tahun_pelajaran ORDER BY id_tahun_pelajaran DESC")->fetchAll(PDO::FETCH_ASSOC);
 
         require __DIR__ . '/../views/admin/mapel/guru.php';
+    }
+
+    public function cloneGuru()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: index.php?controller=mapel&method=index');
+            exit;
+        }
+
+        if (isLevel($_SESSION['user']['level'], 7)) {
+            setFlash('danger', 'Anda tidak memiliki akses untuk melakukan cloning.');
+            header('Location: index.php?controller=mapel&method=index');
+            exit;
+        }
+
+        $id_tahun_asal = (int) ($_POST['id_tahun_asal'] ?? 0);
+        $id_tahun_tujuan = (int) ($_POST['id_tahun_tujuan'] ?? 0);
+        $id_mapel = isset($_POST['id_mapel']) && (int) $_POST['id_mapel'] > 0 ? (int) $_POST['id_mapel'] : null;
+
+        $redirect = $id_mapel
+            ? 'index.php?controller=mapel&method=guru&id=' . $id_mapel
+            : 'index.php?controller=mapel&method=index';
+
+        if ($id_tahun_asal <= 0 || $id_tahun_tujuan <= 0 || $id_tahun_asal === $id_tahun_tujuan) {
+            setFlash('danger', 'Pilih tahun pelajaran asal dan tujuan yang berbeda.');
+            header('Location: ' . $redirect);
+            exit;
+        }
+
+        require_once __DIR__ . '/../models/CloneTahunModel.php';
+        $cloneModel = new CloneTahunModel($this->db);
+        $hasil = $cloneModel->cloneMapelGuru($id_tahun_asal, $id_tahun_tujuan, $id_mapel);
+
+        setFlash(
+            $hasil['berhasil'] > 0 ? 'success' : 'warning',
+            "Cloning Kelas & Guru selesai: {$hasil['berhasil']} data ditambahkan, {$hasil['dilewati']} dilewati (sudah ada)."
+        );
+        header('Location: ' . $redirect);
+        exit;
     }
 
     public function store()

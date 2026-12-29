@@ -119,4 +119,32 @@ class AdminRaporController extends BaseController
         }
         header("Location: index.php?controller=adminRapor&method=index");
     }
+
+    public function cloneSetting()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header("Location: index.php?controller=adminRapor&method=index");
+            exit;
+        }
+
+        $id_tahun_asal = (int) ($_POST['id_tahun_asal'] ?? 0);
+        $id_tahun_tujuan = (int) ($_POST['id_tahun_tujuan'] ?? 0);
+
+        if ($id_tahun_asal <= 0 || $id_tahun_tujuan <= 0 || $id_tahun_asal === $id_tahun_tujuan) {
+            setFlash('danger', 'Pilih tahun pelajaran asal dan tujuan yang berbeda.');
+            header("Location: index.php?controller=adminRapor&method=index");
+            exit;
+        }
+
+        require_once __DIR__ . '/../models/CloneTahunModel.php';
+        $cloneModel = new CloneTahunModel($this->db);
+        $hasil = $cloneModel->cloneSettingRapor($id_tahun_asal, $id_tahun_tujuan);
+
+        setFlash(
+            $hasil['berhasil'] > 0 ? 'success' : 'warning',
+            "Cloning Setting Rapor selesai: {$hasil['berhasil']} ditambahkan (non-aktif & terkunci), {$hasil['dilewati']} dilewati (sudah ada). Silakan sesuaikan tanggal pembagian sebelum diaktifkan."
+        );
+        header("Location: index.php?controller=adminRapor&method=index");
+        exit;
+    }
 }

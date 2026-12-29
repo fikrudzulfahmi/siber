@@ -153,4 +153,32 @@ public function update()
         $this->model->delete($id);
         echo json_encode(['success' => true]);
     }
+
+    public function cloneDeadline()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ?controller=deadlinePerangkat&method=index');
+            exit;
+        }
+
+        $id_tahun_asal = (int) ($_POST['id_tahun_asal'] ?? 0);
+        $id_tahun_tujuan = (int) ($_POST['id_tahun_tujuan'] ?? 0);
+
+        if ($id_tahun_asal <= 0 || $id_tahun_tujuan <= 0 || $id_tahun_asal === $id_tahun_tujuan) {
+            setFlash('danger', 'Pilih tahun pelajaran asal dan tujuan yang berbeda.');
+            header('Location: ?controller=deadlinePerangkat&method=index');
+            exit;
+        }
+
+        require_once __DIR__ . '/../models/CloneTahunModel.php';
+        $cloneModel = new CloneTahunModel($this->db);
+        $hasil = $cloneModel->cloneDeadlinePerangkat($id_tahun_asal, $id_tahun_tujuan);
+
+        setFlash(
+            $hasil['berhasil'] > 0 ? 'success' : 'warning',
+            "Cloning Deadline Perangkat selesai: {$hasil['berhasil']} ditambahkan, {$hasil['dilewati']} dilewati (sudah ada)."
+        );
+        header('Location: ?controller=deadlinePerangkat&method=index&id_tahun=' . $id_tahun_tujuan);
+        exit;
+    }
 }

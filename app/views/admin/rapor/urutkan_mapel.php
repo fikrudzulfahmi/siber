@@ -167,11 +167,16 @@
                                     <span class="badge bg-gradient-info ms-1"><?= sec_e(strtoupper($setting['jenis_rapor'])); ?></span>
                                     <span class="ms-1">TA <?= sec_e($setting['tahun_pelajaran']); ?> (Semester <?= sec_e($setting['semester']); ?>)</span>
                                 </div>
-                                <?php if (!empty($mapelList)) : ?>
-                                    <button type="button" class="btn btn-outline-dark btn-sm mb-0" data-bs-toggle="modal" data-bs-target="#modalSalin">
-                                        <i class="material-icons-round text-xs me-1">content_copy</i> Salin ke Kelas Lain
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="button" class="btn btn-outline-info btn-sm mb-0" data-bs-toggle="modal" data-bs-target="#modalCloneUrutanMapel">
+                                        <i class="material-icons-round text-xs me-1">history</i> Clone dari Tahun Lain
                                     </button>
-                                <?php endif; ?>
+                                    <?php if (!empty($mapelList)) : ?>
+                                        <button type="button" class="btn btn-outline-dark btn-sm mb-0" data-bs-toggle="modal" data-bs-target="#modalSalin">
+                                            <i class="material-icons-round text-xs me-1">content_copy</i> Salin ke Kelas Lain
+                                        </button>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -488,5 +493,22 @@
         })();
     </script>
 <?php endif; ?>
+
+<?php
+$clone_modal_id = 'modalCloneUrutanMapel';
+$clone_modal_title = 'Clone Urutan Mapel Rapor';
+$clone_modal_desc = 'Salin urutan tampil mapel rapor dari tahun pelajaran sebelumnya ke tahun/periode rapor aktif (dicocokkan berdasarkan kelas dan mapel).';
+$clone_modal_action = '?controller=rapor&method=clone_urutan_mapel';
+$clone_tahun_list = $tahun_list ?? [];
+$clone_tahun_tujuan = (int) ($id_tahun ?? 0);
+$clone_pilih_tujuan = false;
+$clone_hidden_fields = ['id_kelas' => (int) ($id_kelas ?? 0)];
+$clone_extra_html = '<div class="mb-2"><label class="form-label text-xs fw-bold text-dark mb-1">Cakupan Cloning</label>'
+    . '<select name="cakupan" class="form-select form-select-sm border ps-2">'
+    . '<option value="kelas">Hanya kelas yang sedang dipilih</option>'
+    . '<option value="semua">Semua kelas</option>'
+    . '</select></div>';
+include '../app/views/partials/clone_modal.php';
+?>
 
 <?php include '../app/views/layouts/footer.php'; ?>
