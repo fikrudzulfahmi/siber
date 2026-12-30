@@ -612,6 +612,81 @@ class CloneTahunModel
         return ['berhasil' => $berhasil, 'dilewati' => $dilewati];
     }
 
+    /**
+     * Clone program_kerja dari tahun asal ke tahun tujuan.
+     * Jika $created_by diisi (> 0), hanya program kerja milik user tersebut yang disalin.
+     * Duplikasi dicegah berdasarkan (created_by, id_tahun_pelajaran, LOWER(TRIM(nama_program))).
+     *
+     * @return array{berhasil:int, dilewati:int}
+     */
+    public function cloneProgramKerja(int $id_tahun_asal, int $id_tahun_tujuan, ?int $created_by = null): array
+    {
+        if ($id_tahun_asal <= 0 || $id_tahun_tujuan <= 0 || $id_tahun_asal === $id_tahun_tujuan) {
+            return ['berhasil' => 0, 'dilewati' => 0];
+        }
+
+        $sql = "SELECT nama_program, deskripsi_default, created_by
+                FROM program_kerja
+                WHERE id_tahun_pelajaran = ?";
+        $params = [$id_tahun_asal];
+        if ($created_by !== null && $created_by > 0) {
+            $sql .= " AND created_by = ?";
+            $params[] = $created_by;
+        }
+        $sql .= " ORDER BY id_program ASC";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        if (empty($rows)) {
+            return ['berhasil' => 0, 'dilewati' => 0];
+        }
+
+        $cek = $this->db->prepare(
+            "SELECT COUNT(*) FROM program_kerja
+             WHERE id_tahun_pelajaran = ? AND created_by = ? AND LOWER(TRIM(nama_program)) = LOWER(TRIM(?))"
+        );
+        $ins = $this->db->prepare(
+            "INSERT INTO program_kerja (nama_program, deskripsi_default, id_tahun_pelajaran, created_by, created_at)
+             VALUES (?, ?, ?, ?, ?)"
+        );
+
+        $now = date('Y-m-d H:i:s');
+        $berhasil = 0;
+        $dilewati = 0;
+
+        $this->db->beginTransaction();
+        try {
+            foreach ($rows as $row) {
+                $cek->execute([
+                    $id_tahun_tujuan,
+                    $row['created_by'],
+                    $row['nama_program'],
+                ]);
+                if ((int) $cek->fetchColumn() > 0) {
+                    $dilewati++;
+                    continue;
+                }
+
+                $ins->execute([
+                    $row['nama_program'],
+                    $row['deskripsi_default'],
+                    $id_tahun_tujuan,
+                    $row['created_by'],
+                    $now,
+                ]);
+                $berhasil++;
+            }
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+
+        return ['berhasil' => $berhasil, 'dilewati' => $dilewati];
+    }
+
     private function hasColumn(string $table, string $column): bool
     {
         try {

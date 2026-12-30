@@ -6,8 +6,13 @@
             <div class="card my-4">
 
                 <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-success shadow-success border-radius-lg pt-4 pb-3">
-                        <h6 class="text-white ps-3">Program Kerja</h6>
+                    <div class="bg-gradient-success shadow-success border-radius-lg pt-4 pb-3 d-flex flex-wrap justify-content-between align-items-center gap-2 pe-3">
+                        <h6 class="text-white ps-3 mb-0">Program Kerja</h6>
+                        <?php if (!empty($tahunAktif)): ?>
+                            <button type="button" class="btn btn-sm btn-outline-white mb-0" data-bs-toggle="modal" data-bs-target="#modalCloneProgramKerjaAdmin">
+                                <i class="material-icons-round text-xs me-1 align-middle">content_copy</i> Clone dari Tahun Lain
+                            </button>
+                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -73,5 +78,18 @@
     </div>
 </div>
 
+
+<?php if (!empty($tahunAktif)):
+    $clone_modal_id = 'modalCloneProgramKerjaAdmin';
+    $clone_modal_title = 'Clone Semua Program Kerja';
+    $clone_modal_desc = 'Salin seluruh program kerja dari semua pejabat struktural pada tahun pelajaran asal ke tahun pelajaran aktif. Program kerja dengan nama yang sama untuk user yang sama tidak akan digandakan.';
+    $clone_modal_action = '?controller=programKerja&method=cloneProgramKerja';
+    $clone_tahun_list = $tahunList ?? [];
+    $clone_tahun_tujuan = (int) ($tahunAktif['id_tahun_pelajaran'] ?? 0);
+    $clone_pilih_tujuan = false;
+    $clone_hidden_fields = ['scope' => 'admin'];
+    $clone_extra_html = '';
+    include '../app/views/partials/clone_modal.php';
+endif; ?>
 
 <?php include '../app/views/layouts/footer.php'; ?>
