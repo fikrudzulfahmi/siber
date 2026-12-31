@@ -69,6 +69,127 @@
             </div>
         </div>
 
+        <!-- Card Nomor WA Pejabat (Rekap Terlambat & Perizinan) -->
+        <div class="col-lg-12 col-md-12 mx-auto mt-5" id="card-wa-pejabat">
+            <div class="card">
+                <div class="card-header p-3 pt-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="d-flex align-items-center">
+                        <div class="icon icon-lg icon-shape bg-gradient-info shadow-info text-center border-radius-xl mt-n4 position-absolute">
+                            <i class="material-icons opacity-10">contact_phone</i>
+                        </div>
+                        <div class="ms-5 ps-3 pt-1">
+                            <p class="text-sm mb-0 text-capitalize">Penerima Notifikasi</p>
+                            <h4 class="mb-0">Nomor WA Pejabat</h4>
+                            <p class="text-xs text-secondary mb-0">Daftar nomor tujuan untuk rekap terlambat &amp; pengajuan perizinan pegawai/guru.</p>
+                        </div>
+                    </div>
+                    <div class="pt-1">
+                        <button type="button" class="btn btn-sm btn-success mb-0"
+                            data-bs-toggle="modal" data-bs-target="#modalTambahPejabat"
+                            <?= empty($pejabat_tabel_ada) ? 'disabled' : '' ?>>
+                            <i class="material-icons text-sm align-middle me-1">add</i> Tambah Pejabat
+                        </button>
+                    </div>
+                </div>
+
+                <hr class="dark horizontal my-0">
+
+                <div class="card-body p-3">
+                    <?php if (empty($pejabat_tabel_ada)): ?>
+                        <div class="alert alert-warning text-white text-sm mb-0" role="alert">
+                            <strong>Tabel belum tersedia:</strong> Tabel <code>wa_penerima_pejabat</code> belum dibuat di database.
+                            Sistem saat ini masih menggunakan nomor fallback dari <code>app/config.php</code>.
+                            Silakan jalankan file SQL <code>wa_penerima_pejabat.sql</code> di server database untuk mengaktifkan pengaturan ini.
+                        </div>
+                    <?php else: ?>
+                        <div class="table-responsive">
+                            <table class="table align-items-center mb-0">
+                                <thead>
+                                    <tr>
+                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Nama &amp; Jabatan</th>
+                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-7 ps-2">Nomor WA</th>
+                                        <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Rekap Terlambat</th>
+                                        <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Notif Perizinan</th>
+                                        <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Status</th>
+                                        <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-7">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if (!empty($pejabat_list)): ?>
+                                        <?php foreach ($pejabat_list as $p): ?>
+                                            <tr>
+                                                <td>
+                                                    <div class="d-flex flex-column justify-content-center px-2 py-1">
+                                                        <h6 class="mb-0 text-sm"><?= sec_e($p['nama']) ?></h6>
+                                                        <p class="text-xs text-secondary mb-0"><?= sec_e($p['jabatan'] ?: '-') ?></p>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <p class="text-xs font-weight-bold mb-0"><code><?= sec_e($p['no_wa']) ?></code></p>
+                                                </td>
+                                                <td class="align-middle text-center text-sm">
+                                                    <?php if ((int) $p['terima_terlambat'] === 1): ?>
+                                                        <span class="badge badge-sm bg-gradient-success">Ya</span>
+                                                    <?php else: ?>
+                                                        <span class="badge badge-sm bg-gradient-secondary">Tidak</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="align-middle text-center text-sm">
+                                                    <?php if ((int) $p['terima_perizinan'] === 1): ?>
+                                                        <span class="badge badge-sm bg-gradient-success">Ya</span>
+                                                    <?php else: ?>
+                                                        <span class="badge badge-sm bg-gradient-secondary">Tidak</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="align-middle text-center text-sm">
+                                                    <?php if ((int) $p['aktif'] === 1): ?>
+                                                        <span class="badge badge-sm bg-gradient-success">Aktif</span>
+                                                    <?php else: ?>
+                                                        <span class="badge badge-sm bg-gradient-danger">Nonaktif</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="align-middle text-center">
+                                                    <div class="d-inline-flex align-items-center gap-1">
+                                                        <button type="button"
+                                                            class="btn btn-sm btn-outline-info mb-0 py-1 px-2 btn-edit-pejabat"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#modalEditPejabat"
+                                                            data-id="<?= (int) $p['id'] ?>"
+                                                            data-nama="<?= sec_e($p['nama']) ?>"
+                                                            data-jabatan="<?= sec_e($p['jabatan'] ?? '') ?>"
+                                                            data-nowa="<?= sec_e($p['no_wa']) ?>"
+                                                            data-terlambat="<?= (int) $p['terima_terlambat'] ?>"
+                                                            data-perizinan="<?= (int) $p['terima_perizinan'] ?>"
+                                                            data-aktif="<?= (int) $p['aktif'] ?>">
+                                                            Edit
+                                                        </button>
+                                                        <form action="?controller=setting&method=hapusPejabat" method="POST" class="d-inline"
+                                                            data-confirm="Hapus nomor WA pejabat '<?= sec_e($p['nama']) ?>'?">
+                                                            <?= sec_csrf_field() ?>
+                                                            <input type="hidden" name="id" value="<?= (int) $p['id'] ?>">
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger mb-0 py-1 px-2">
+                                                                Hapus
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    <?php else: ?>
+                                        <tr>
+                                            <td colspan="6" class="text-center text-sm text-secondary py-3">
+                                                Belum ada nomor WA pejabat yang terdaftar. Klik <strong>Tambah Pejabat</strong> untuk menambahkan.
+                                            </td>
+                                        </tr>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+
         <!-- 2 Kolom Backup & Restore -->
         <div class="row mt-4">
             <!-- Card Backup -->
@@ -266,6 +387,115 @@
                         console.error(err);
                         this.checked = !isChecked;
                     });
+            });
+        });
+    });
+</script>
+
+<!-- Modal Tambah Pejabat -->
+<div class="modal fade" id="modalTambahPejabat" tabindex="-1" aria-labelledby="modalTambahPejabatLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form action="?controller=setting&method=simpanPejabat" method="POST">
+                <?= sec_csrf_field() ?>
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTambahPejabatLabel">Tambah Nomor WA Pejabat</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Tutup">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="tambahPejabatNama" class="form-label fw-bold text-sm">Nama Pejabat</label>
+                        <input type="text" class="form-control border px-2" id="tambahPejabatNama" name="nama" maxlength="100" placeholder="Contoh: Kepala Sekolah" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="tambahPejabatJabatan" class="form-label fw-bold text-sm">Jabatan <span class="text-secondary fw-normal">(opsional)</span></label>
+                        <input type="text" class="form-control border px-2" id="tambahPejabatJabatan" name="jabatan" maxlength="100" placeholder="Contoh: Waka Kurikulum">
+                    </div>
+                    <div class="mb-3">
+                        <label for="tambahPejabatNoWa" class="form-label fw-bold text-sm">Nomor WhatsApp</label>
+                        <input type="text" class="form-control border px-2" id="tambahPejabatNoWa" name="no_wa" maxlength="25" placeholder="Contoh: 081234567890 atau 6281234567890" required>
+                        <small class="text-secondary text-xs">Otomatis dinormalisasi ke format <code>628xxx</code>.</small>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="tambahTerimaTerlambat" name="terima_terlambat" value="1" checked>
+                        <label class="form-check-label text-sm" for="tambahTerimaTerlambat">Terima notifikasi <strong>Rekap Terlambat</strong></label>
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="tambahTerimaPerizinan" name="terima_perizinan" value="1" checked>
+                        <label class="form-check-label text-sm" for="tambahTerimaPerizinan">Terima notifikasi <strong>Pengajuan Perizinan</strong></label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary mb-0" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success mb-0">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Edit Pejabat -->
+<div class="modal fade" id="modalEditPejabat" tabindex="-1" aria-labelledby="modalEditPejabatLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form action="?controller=setting&method=ubahPejabat" method="POST">
+                <?= sec_csrf_field() ?>
+                <input type="hidden" name="id" id="editPejabatId" value="">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalEditPejabatLabel">Edit Nomor WA Pejabat</h5>
+                    <button type="button" class="btn-close text-dark" data-bs-dismiss="modal" aria-label="Tutup">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="editPejabatNama" class="form-label fw-bold text-sm">Nama Pejabat</label>
+                        <input type="text" class="form-control border px-2" id="editPejabatNama" name="nama" maxlength="100" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editPejabatJabatan" class="form-label fw-bold text-sm">Jabatan <span class="text-secondary fw-normal">(opsional)</span></label>
+                        <input type="text" class="form-control border px-2" id="editPejabatJabatan" name="jabatan" maxlength="100">
+                    </div>
+                    <div class="mb-3">
+                        <label for="editPejabatNoWa" class="form-label fw-bold text-sm">Nomor WhatsApp</label>
+                        <input type="text" class="form-control border px-2" id="editPejabatNoWa" name="no_wa" maxlength="25" placeholder="08xxx atau 628xxx" required>
+                        <small class="text-secondary text-xs">Otomatis dinormalisasi ke format <code>628xxx</code>.</small>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="editTerimaTerlambat" name="terima_terlambat" value="1">
+                        <label class="form-check-label text-sm" for="editTerimaTerlambat">Terima notifikasi <strong>Rekap Terlambat</strong></label>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="editTerimaPerizinan" name="terima_perizinan" value="1">
+                        <label class="form-check-label text-sm" for="editTerimaPerizinan">Terima notifikasi <strong>Pengajuan Perizinan</strong></label>
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="editPejabatAktif" name="aktif" value="1">
+                        <label class="form-check-label text-sm" for="editPejabatAktif">Status <strong>Aktif</strong></label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary mb-0" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success mb-0">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        document.querySelectorAll('.btn-edit-pejabat').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.getElementById('editPejabatId').value = this.dataset.id || '';
+                document.getElementById('editPejabatNama').value = this.dataset.nama || '';
+                document.getElementById('editPejabatJabatan').value = this.dataset.jabatan || '';
+                document.getElementById('editPejabatNoWa').value = this.dataset.nowa || '';
+                document.getElementById('editTerimaTerlambat').checked = this.dataset.terlambat === '1';
+                document.getElementById('editTerimaPerizinan').checked = this.dataset.perizinan === '1';
+                document.getElementById('editPejabatAktif').checked = this.dataset.aktif === '1';
             });
         });
     });

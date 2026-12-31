@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../models/Setting.php';
+require_once __DIR__ . '/../models/WaPenerimaPejabat.php';
 
 class SettingController
 {
@@ -17,6 +18,10 @@ class SettingController
 
         $model = new Setting($this->db);
         $all_settings = $model->getAllWASettings();
+
+        $pejabatModel = new WaPenerimaPejabat($this->db);
+        $pejabat_tabel_ada = $pejabatModel->tabelTersedia();
+        $pejabat_list = $pejabat_tabel_ada ? $pejabatModel->getAll() : [];
 
         // Catatan: kartu "Monitoring Jaringan" sudah dipindahkan ke halaman
         // Status Layanan (controller=status), jadi query server_monitoring
@@ -131,6 +136,107 @@ class SettingController
         } else {
             header('Location: ?controller=setting&method=index');
         }
+        exit;
+    }
+
+    public function simpanPejabat()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ?controller=setting&method=index#card-wa-pejabat');
+            exit;
+        }
+
+        $pejabatModel = new WaPenerimaPejabat($this->db);
+        if (!$pejabatModel->tabelTersedia()) {
+            setFlash('error', 'Tabel wa_penerima_pejabat belum tersedia. Jalankan file SQL wa_penerima_pejabat.sql terlebih dahulu.');
+            header('Location: ?controller=setting&method=index#card-wa-pejabat');
+            exit;
+        }
+
+        $nama = isset($_POST['nama']) && is_string($_POST['nama']) ? $_POST['nama'] : '';
+        $jabatan = isset($_POST['jabatan']) && is_string($_POST['jabatan']) ? $_POST['jabatan'] : null;
+        $noWa = isset($_POST['no_wa']) && is_string($_POST['no_wa']) ? $_POST['no_wa'] : '';
+        $terimaTerlambat = !empty($_POST['terima_terlambat']);
+        $terimaPerizinan = !empty($_POST['terima_perizinan']);
+
+        $hasil = $pejabatModel->create($nama, $jabatan, $noWa, $terimaTerlambat, $terimaPerizinan, true);
+        if ($hasil['ok']) {
+            setFlash('success', 'Nomor WA pejabat berhasil ditambahkan.');
+        } else {
+            setFlash('error', $hasil['error'] ?? 'Gagal menambahkan nomor WA pejabat.');
+        }
+
+        header('Location: ?controller=setting&method=index#card-wa-pejabat');
+        exit;
+    }
+
+    public function ubahPejabat()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ?controller=setting&method=index#card-wa-pejabat');
+            exit;
+        }
+
+        $pejabatModel = new WaPenerimaPejabat($this->db);
+        if (!$pejabatModel->tabelTersedia()) {
+            setFlash('error', 'Tabel wa_penerima_pejabat belum tersedia. Jalankan file SQL wa_penerima_pejabat.sql terlebih dahulu.');
+            header('Location: ?controller=setting&method=index#card-wa-pejabat');
+            exit;
+        }
+
+        $id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
+        $nama = isset($_POST['nama']) && is_string($_POST['nama']) ? $_POST['nama'] : '';
+        $jabatan = isset($_POST['jabatan']) && is_string($_POST['jabatan']) ? $_POST['jabatan'] : null;
+        $noWa = isset($_POST['no_wa']) && is_string($_POST['no_wa']) ? $_POST['no_wa'] : '';
+        $terimaTerlambat = !empty($_POST['terima_terlambat']);
+        $terimaPerizinan = !empty($_POST['terima_perizinan']);
+        $aktif = !empty($_POST['aktif']);
+
+        if ($id <= 0) {
+            setFlash('error', 'ID pejabat tidak valid.');
+            header('Location: ?controller=setting&method=index#card-wa-pejabat');
+            exit;
+        }
+
+        $hasil = $pejabatModel->update($id, $nama, $jabatan, $noWa, $terimaTerlambat, $terimaPerizinan, $aktif);
+        if ($hasil['ok']) {
+            setFlash('success', 'Data nomor WA pejabat berhasil diperbarui.');
+        } else {
+            setFlash('error', $hasil['error'] ?? 'Gagal memperbarui data nomor WA pejabat.');
+        }
+
+        header('Location: ?controller=setting&method=index#card-wa-pejabat');
+        exit;
+    }
+
+    public function hapusPejabat()
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: ?controller=setting&method=index#card-wa-pejabat');
+            exit;
+        }
+
+        $pejabatModel = new WaPenerimaPejabat($this->db);
+        if (!$pejabatModel->tabelTersedia()) {
+            setFlash('error', 'Tabel wa_penerima_pejabat belum tersedia. Jalankan file SQL wa_penerima_pejabat.sql terlebih dahulu.');
+            header('Location: ?controller=setting&method=index#card-wa-pejabat');
+            exit;
+        }
+
+        $id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
+        if ($id <= 0) {
+            setFlash('error', 'ID pejabat tidak valid.');
+            header('Location: ?controller=setting&method=index#card-wa-pejabat');
+            exit;
+        }
+
+        if ($pejabatModel->delete($id)) {
+            setFlash('success', 'Nomor WA pejabat berhasil dihapus.');
+        } else {
+            setFlash('error', 'Gagal menghapus nomor WA pejabat.');
+        }
+
+        header('Location: ?controller=setting&method=index#card-wa-pejabat');
         exit;
     }
 }

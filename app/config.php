@@ -11,7 +11,8 @@ if (is_file(__DIR__ . '/secrets.php')) {
 // Catatan: notifikasi WhatsApp TIDAK lagi memakai Fonnte. Semua pesan masuk ke
 // tabel outbox_wa lalu ditarik oleh gateway WA lokal (public/wa-gateway/).
 
-// Nomor WhatsApp Tujuan Notifikasi
+// Nomor WhatsApp Tujuan Notifikasi (FALLBACK saja bila tabel wa_penerima_pejabat belum dibuat)
+// Pengelolaan utama dilakukan lewat menu Master -> Setting.
 if (!defined('WHATSAPP_RECIPIENTS')) {
     define('WHATSAPP_RECIPIENTS', [
         '6285790900076',
