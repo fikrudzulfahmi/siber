@@ -49,6 +49,7 @@ register_shutdown_function(function () use ($__lockFp) {
 
 // Helper pengiriman WA: kirim langsung ke endpoint WA Gateway
 require_once __DIR__ . '/_wa_outbox.php';
+require_once __DIR__ . '/../../app/models/WaPenerimaPejabat.php';
 
 // File: rekap_terlambat.php
 // VERSI FINAL: Ditambahkan Fitur Debug Mode dari Database
@@ -58,21 +59,6 @@ $logFile = __DIR__ . '/rekap_terlambat_log.txt';
 $toleransiKeterlambatan = 1; // Menit
 $idJabatanSatpam = 3;
 $debugMode = true; // Default awal
-
-$nomorTujuanRekap = [
-    '6285790900076',
-    '6285645810609',
-    '6285815543137',
-    '6285735119674',
-    '6282139315007',
-    // '6281216898874', //nomor fikru untuk tes 
-    // '6281216898874', //nomor fikru untuk tes 
-    // '6281216898874', //nomor fikru untuk tes 
-    // '6281216898874', //nomor fikru untuk tes 
-    // '6281216898874', //nomor fikru untuk tes 
-    // '6281216898874', //nomor fikru untuk tes 
-    // '6281216898874', //nomor fikru untuk tes 
-];
 // --------------------
 
 // Pengaturan dasar
@@ -175,6 +161,16 @@ try {
     }
 
     // Eksekusi Pengiriman
+    $pejabatModel = new WaPenerimaPejabat($pdo);
+    $fallbackNomor = defined('WHATSAPP_RECIPIENTS') && is_array(WHATSAPP_RECIPIENTS) ? WHATSAPP_RECIPIENTS : [];
+    $nomorTujuanRekap = $pejabatModel->getNomorAktif('terlambat', $fallbackNomor);
+
+    if (empty($nomorTujuanRekap)) {
+        write_log("Tidak ada nomor pejabat aktif untuk notifikasi rekap terlambat. Pengiriman dilewati.");
+        write_log("\n===== SEMUA PROSES SELESAI =====");
+        exit;
+    }
+
     write_log("Memproses rekap untuk " . count($nomorTujuanRekap) . " nomor pimpinan...");
 
     if ($debugMode) {

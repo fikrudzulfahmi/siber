@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../models/IzinGuru.php';
+require_once __DIR__ . '/../models/WaPenerimaPejabat.php';
 require_once __DIR__ . '/../config.php';
 require_once 'BaseController.php';
 
@@ -51,7 +52,12 @@ class IzinGuruController extends BaseController
                     "Segera lakukan persetujuan pada laman https://siber.pondokminggirsari.com \n" .
                     "Terima kasih.\n\n*SIBER PPRM*";
 
-                $this->_sendWhatsAppNotification(WHATSAPP_RECIPIENTS, $pesan);
+                $pejabatModel = new WaPenerimaPejabat($this->db);
+                $fallbackNomor = defined('WHATSAPP_RECIPIENTS') && is_array(WHATSAPP_RECIPIENTS) ? WHATSAPP_RECIPIENTS : [];
+                $penerimaPerizinan = $pejabatModel->getNomorAktif('perizinan', $fallbackNomor);
+                if (!empty($penerimaPerizinan)) {
+                    $this->_sendWhatsAppNotification($penerimaPerizinan, $pesan);
+                }
             }
             setFlash('success', 'Izin berhasil diajukan.');
         } else {
