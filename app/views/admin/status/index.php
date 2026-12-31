@@ -595,11 +595,35 @@ $statusVerifikasi = [
       actionPollTimer = setInterval(tick, ACTION_POLL_MS);
     }
 
+    async function confirmAction(opts) {
+      if (typeof window.Swal !== 'undefined' && typeof window.Swal.fire === 'function') {
+        const res = await window.Swal.fire({
+          title: opts.title,
+          text: opts.text,
+          icon: opts.icon || 'warning',
+          showCancelButton: true,
+          confirmButtonColor: opts.confirmButtonColor || '#d33',
+          cancelButtonColor: '#6c757d',
+          confirmButtonText: opts.confirmButtonText || 'Ya, lanjutkan',
+          cancelButtonText: 'Batal',
+          reverseButtons: true
+        });
+        return Boolean(res && res.isConfirmed);
+      }
+      return window.confirm(`${opts.title}\n\n${opts.text}`);
+    }
+
     async function handleStop() {
       if (actionInFlight) {
         return;
       }
-      const okConfirm = window.confirm('Putuskan koneksi WhatsApp sekarang? Sesi/kredensial tidak akan dihapus.');
+      const okConfirm = await confirmAction({
+        title: 'Putuskan koneksi WhatsApp?',
+        text: 'Koneksi socket WhatsApp akan diputuskan tanpa menghapus sesi maupun kredensial.',
+        icon: 'warning',
+        confirmButtonText: 'Ya, putuskan',
+        confirmButtonColor: '#d33'
+      });
       if (!okConfirm) {
         return;
       }
@@ -679,7 +703,13 @@ $statusVerifikasi = [
       if (actionInFlight) {
         return;
       }
-      const okConfirm = window.confirm('Reset QR akan meminta QR baru dan menautkan ulang perangkat WhatsApp. Lanjutkan?');
+      const okConfirm = await confirmAction({
+        title: 'Reset QR WhatsApp?',
+        text: 'QR baru akan dibuat dan perangkat WhatsApp perlu ditautkan ulang.',
+        icon: 'warning',
+        confirmButtonText: 'Ya, reset QR',
+        confirmButtonColor: '#fb8c00'
+      });
       if (!okConfirm) {
         return;
       }
