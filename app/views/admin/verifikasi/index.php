@@ -1,5 +1,6 @@
 <?php include '../app/views/layouts/header.php'; ?>
 <?php include '../app/views/layouts/sidebar.php'; ?>
+<link href="assets/css/doc-preview.css?v=1" rel="stylesheet" />
 <style>
 .badge.bg-success:hover {
   background-color: #0ad174ff !important;
@@ -178,8 +179,11 @@ document.getElementById('mapel_guru').addEventListener('change', function() {
 
             data.forEach(item => {
                 const statusApproval = (item.status_approval || '').trim().toLowerCase();
+                const encodedPath = item.file ? String(item.file).split('/').map(encodeURIComponent).join('/') : '';
+                const fileUrl = encodedPath ? `uploads/perangkat/${encodedPath}` : '';
+                const fileTitle = item.file ? `${item.jenis_perangkat ? item.jenis_perangkat + ' — ' : ''}${item.file}` : '';
                 const fileCell = item.file
-                    ? `<a href="uploads/perangkat/${escHtml(item.file)}" target="_blank" rel="noopener noreferrer" class="badge bg-success text-decoration-none">Lihat File</a>`
+                    ? `<button type="button" class="badge bg-success border-0 btn-preview-file" data-doc-preview="${escHtml(fileUrl)}" data-doc-title="${escHtml(fileTitle)}">Lihat File</button>`
                     : '<span class="badge bg-secondary">Belum Upload</span>';
 
                 const statusText = statusApproval === 'belum upload'
@@ -250,4 +254,5 @@ document.querySelector('#table-perangkat tbody').addEventListener('blur', functi
 </script>
 
 
+<script src="assets/js/doc-preview.js?v=1"></script>
 <?php include '../app/views/layouts/footer.php'; ?>
