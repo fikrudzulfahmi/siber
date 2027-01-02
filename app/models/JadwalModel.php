@@ -42,12 +42,19 @@ class JadwalModel
 }
 
 
-    public function cekJadwalBentrok($id_kelas, $hari, $jam_mulai, $jam_selesai, $id_tahun)
+    public function getJadwalBentrok($id_kelas, $hari, $jam_mulai, $jam_selesai, $id_tahun)
     {
-        // Logika: Cari jadwal di kelas yang sama, tahun sama, hari sama, 
+        // Logika: Cari jadwal di kelas yang sama, tahun sama, hari sama,
         // dimana jam input beririsan dengan jam yang sudah ada.
-        $sql = "SELECT COUNT(*) FROM jadwal_pelajaran j
+        $sql = "SELECT j.id_jadwal, j.hari, j.jam_mulai, j.jam_selesai,
+                       k.kelas AS nama_kelas,
+                       m.nama_mapel,
+                       e.nama AS nama_guru
+                FROM jadwal_pelajaran j
                 JOIN mapel_guru mg ON j.id_mapel_guru = mg.id_mapel_guru
+                JOIN kelas k ON mg.id_kelas = k.id_kelas
+                JOIN mapel m ON mg.id_mapel = m.id_mapel
+                JOIN employe e ON mg.id_guru = e.id_employe
                 WHERE mg.id_kelas = :id_kelas
                 AND j.id_tahun_pelajaran = :id_tahun
                 AND j.hari = :hari
@@ -55,18 +62,24 @@ class JadwalModel
                     (:jam_mulai >= j.jam_mulai AND :jam_mulai < j.jam_selesai) OR
                     (:jam_selesai > j.jam_mulai AND :jam_selesai <= j.jam_selesai) OR
                     (j.jam_mulai >= :jam_mulai AND j.jam_selesai <= :jam_selesai)
-                )";
+                )
+                ORDER BY j.jam_mulai ASC, j.jam_selesai ASC";
 
         $stmt = $this->db->prepare($sql);
         $stmt->execute([
-            'id_kelas'  => $id_kelas,
-            'id_tahun'  => $id_tahun,
-            'hari'      => $hari,
-            'jam_mulai' => $jam_mulai,
+            'id_kelas'    => $id_kelas,
+            'id_tahun'    => $id_tahun,
+            'hari'        => $hari,
+            'jam_mulai'   => $jam_mulai,
             'jam_selesai' => $jam_selesai
         ]);
 
-        return $stmt->fetchColumn() > 0;
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function cekJadwalBentrok($id_kelas, $hari, $jam_mulai, $jam_selesai, $id_tahun)
+    {
+        return !empty($this->getJadwalBentrok($id_kelas, $hari, $jam_mulai, $jam_selesai, $id_tahun));
     }
 
     // 4. Ambil Jam yang sudah terpakai (Untuk JS updateJamOptions)
