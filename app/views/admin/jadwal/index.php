@@ -63,11 +63,14 @@
 
 <style>
     /* Mengatur wadah nav-pills */
-    #jadwalTab {
+    #jadwalTab,
+    #jadwalModeSwitch {
         background-color: #f8f9fa;
         border-radius: 0.75rem;
         padding: 0.5rem;
         display: inline-flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
         /* Agar background pas dengan isi */
     }
 
@@ -108,9 +111,257 @@
                 </div>
 
                 <div class="card-body px-4 py-4">
+                    <?php
+                    $mode = $mode ?? 'kelas';
+                    $tanggal = $tanggal ?? date('Y-m-d');
+                    $tanggalIndo = $tanggalIndo ?? $tanggal;
+                    ?>
+
+                    <!-- Switch Mode Tampilan (Opsi A) -->
+                    <ul class="nav nav-pills mb-4" id="jadwalModeSwitch" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link <?= ($mode === 'kelas') ? 'active' : '' ?>"
+                                href="?controller=jadwal&method=index&mode=kelas&id_kelas=<?= sec_e($id_kelas) ?>">
+                                <i class="material-icons-round text-sm me-1 align-middle">view_list</i> Jadwal Per Kelas
+                            </a>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <a class="nav-link <?= ($mode === 'guru') ? 'active' : '' ?>"
+                                href="?controller=jadwal&method=index&mode=guru&tanggal=<?= sec_e($tanggal) ?>">
+                                <i class="material-icons-round text-sm me-1 align-middle">people</i> Guru Masuk Harian
+                            </a>
+                        </li>
+                    </ul>
+
+                    <?php if ($mode === 'guru'): ?>
+                        <?php
+                        $summary = $guruMasukData['summary'] ?? [
+                            'total_guru' => 0,
+                            'hadir' => 0,
+                            'terlambat' => 0,
+                            'izin' => 0,
+                            'belum_absen' => 0,
+                            'libur' => 0,
+                        ];
+                        $guruList = $guruMasukData['guru_list'] ?? [];
+                        $liburInfo = $guruMasukData['libur'] ?? null;
+                        $hariTerpilih = $guruMasukData['hari'] ?? '';
+                        ?>
+
+                        <!-- Filter Tanggal -->
+                        <form action="" method="GET" class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                            <input type="hidden" name="controller" value="jadwal">
+                            <input type="hidden" name="method" value="index">
+                            <input type="hidden" name="mode" value="guru">
+
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <label for="filterTanggalGuru" class="form-label mb-0 text-sm fw-bold text-dark">Tanggal:</label>
+                                <input type="date"
+                                    id="filterTanggalGuru"
+                                    name="tanggal"
+                                    value="<?= sec_e($tanggal) ?>"
+                                    class="form-control border focus-ring focus-ring-success rounded-3"
+                                    style="max-width: 200px;"
+                                    onchange="this.form.submit()">
+                                <a href="?controller=jadwal&method=index&mode=guru" class="btn btn-outline-success btn-sm mb-0">
+                                    Hari Ini
+                                </a>
+                            </div>
+
+                            <span class="badge bg-info text-white ms-md-auto py-2 px-3">
+                                <?= sec_e($tanggalIndo) ?>
+                            </span>
+                        </form>
+
+                        <?php if ($liburInfo): ?>
+                            <div class="alert alert-info text-white mb-4">
+                                <i class="material-icons-round text-sm me-1 align-middle">event_busy</i>
+                                Hari libur: <strong><?= sec_e($liburInfo['keterangan'] ?? 'Libur') ?></strong>
+                            </div>
+                        <?php endif; ?>
+
+                        <!-- 4 Kartu Ringkasan -->
+                        <div class="row g-3 mb-4">
+                            <div class="col-6 col-md-3">
+                                <div class="card border shadow-none h-100">
+                                    <div class="card-body p-3">
+                                        <p class="text-xs text-muted mb-1 fw-bold text-uppercase">Total Guru Mengajar</p>
+                                        <h5 class="fw-bolder text-dark mb-0"><?= (int) $summary['total_guru'] ?></h5>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="card border shadow-none h-100">
+                                    <div class="card-body p-3">
+                                        <p class="text-xs text-muted mb-1 fw-bold text-uppercase">Hadir</p>
+                                        <h5 class="fw-bolder text-success mb-0"><?= (int) $summary['hadir'] ?></h5>
+                                        <?php if ((int) $summary['terlambat'] > 0): ?>
+                                            <small class="text-warning fw-bold"><?= (int) $summary['terlambat'] ?> terlambat</small>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="card border shadow-none h-100">
+                                    <div class="card-body p-3">
+                                        <p class="text-xs text-muted mb-1 fw-bold text-uppercase">Izin / Sakit / Dinas</p>
+                                        <h5 class="fw-bolder text-warning mb-0"><?= (int) $summary['izin'] ?></h5>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <div class="card border shadow-none h-100">
+                                    <div class="card-body p-3">
+                                        <p class="text-xs text-muted mb-1 fw-bold text-uppercase">Belum Scan / Alpa</p>
+                                        <h5 class="fw-bolder text-danger mb-0"><?= (int) $summary['belum_absen'] ?></h5>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Filter Cepat Client-Side -->
+                        <div class="row g-2 mb-3">
+                            <div class="col-12 col-md-6">
+                                <input type="text"
+                                    id="searchGuruMasuk"
+                                    class="form-control border rounded-3"
+                                    placeholder="Cari nama guru, kelas, atau mata pelajaran..."
+                                    aria-label="Cari guru, kelas, atau mata pelajaran">
+                            </div>
+                            <div class="col-12 col-md-3">
+                                <select id="filterStatusGuru" class="form-select border rounded-3 ps-3" aria-label="Filter status kehadiran">
+                                    <option value="">Semua Status</option>
+                                    <option value="hadir">Hadir</option>
+                                    <option value="izin">Izin / Sakit / Dinas</option>
+                                    <option value="belum_absen">Belum Scan / Alpa</option>
+                                    <option value="libur">Libur</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Tabel Guru Masuk Harian -->
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-striped align-items-center mb-0" id="tabelGuruMasuk">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 50px;">No</th>
+                                        <th>Nama Guru</th>
+                                        <th>Status Kehadiran</th>
+                                        <th>Datang / Pulang</th>
+                                        <th>Jadwal Mengajar (Jam · Kelas · Mapel)</th>
+                                        <th class="text-center" style="width: 90px;">Total JP</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php if (empty($guruList)): ?>
+                                        <tr>
+                                            <td colspan="6" class="text-center py-4 text-muted">
+                                                Tidak ada guru yang terjadwal mengajar pada hari <?= sec_e($hariTerpilih ?: '-') ?>.
+                                            </td>
+                                        </tr>
+                                    <?php else: ?>
+                                        <?php
+                                        $badgeMap = [
+                                            'Hadir'      => 'success',
+                                            'Belum Scan' => 'light text-dark border',
+                                            'Alpa'       => 'danger',
+                                            'Izin'       => 'warning',
+                                            'Sakit'      => 'dark',
+                                            'Dinas-Luar' => 'primary',
+                                        ];
+                                        foreach ($guruList as $i => $g):
+                                            $statusText = (string) ($g['status'] ?? '-');
+                                            $statusKey = (string) ($g['status_key'] ?? '');
+                                            $filterGroup = ($statusKey === 'belum_scan' || $statusKey === 'alpa') ? 'belum_absen' : $statusKey;
+                                            $badgeClass = $badgeMap[$statusText] ?? ($statusKey === 'libur' ? 'info' : 'secondary');
+
+                                            $searchParts = [$g['nama_guru'] ?? ''];
+                                            foreach ($g['mengajar'] as $m) {
+                                                $searchParts[] = $m['nama_kelas'] ?? '';
+                                                $searchParts[] = $m['nama_mapel'] ?? '';
+                                            }
+                                            $searchText = strtolower(implode(' ', $searchParts));
+                                        ?>
+                                            <tr class="row-guru-masuk"
+                                                data-status="<?= sec_e($filterGroup) ?>"
+                                                data-search="<?= sec_e($searchText) ?>">
+                                                <td class="align-top"><?= $i + 1 ?></td>
+                                                <td class="align-top fw-bold text-dark"><?= sec_e($g['nama_guru']) ?></td>
+                                                <td class="align-top">
+                                                    <span class="badge bg-<?= $badgeClass ?>"><?= sec_e($statusText) ?></span>
+                                                </td>
+                                                <td class="align-top text-sm">
+                                                    <div><span class="text-muted">Datang:</span> <?= sec_e($g['waktu_datang']) ?></div>
+                                                    <div><span class="text-muted">Pulang:</span> <?= sec_e($g['waktu_pulang']) ?></div>
+                                                </td>
+                                                <td class="align-top">
+                                                    <ul class="list-unstyled mb-0 small">
+                                                        <?php foreach ($g['mengajar'] as $m):
+                                                            $labelJam = ((int) $m['jam_mulai'] === (int) $m['jam_selesai'])
+                                                                ? 'Jam ' . (int) $m['jam_mulai']
+                                                                : 'Jam ' . (int) $m['jam_mulai'] . '–' . (int) $m['jam_selesai'];
+                                                        ?>
+                                                            <li class="mb-1">
+                                                                <span class="badge bg-light text-dark border me-1"><?= sec_e($labelJam) ?></span>
+                                                                <strong><?= sec_e($m['nama_kelas']) ?></strong>
+                                                                &middot; <?= sec_e($m['nama_mapel']) ?>
+                                                            </li>
+                                                        <?php endforeach; ?>
+                                                    </ul>
+                                                </td>
+                                                <td class="align-top text-center fw-bold"><?= (int) $g['total_jp'] ?> JP</td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                        <tr id="rowGuruMasukEmpty" class="d-none">
+                                            <td colspan="6" class="text-center py-4 text-muted">
+                                                Tidak ada data guru yang sesuai dengan filter pencarian.
+                                            </td>
+                                        </tr>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <script>
+                            (function () {
+                                const searchInput = document.getElementById('searchGuruMasuk');
+                                const statusSelect = document.getElementById('filterStatusGuru');
+                                const rows = document.querySelectorAll('.row-guru-masuk');
+                                const emptyRow = document.getElementById('rowGuruMasukEmpty');
+
+                                if (!searchInput || !statusSelect || !rows.length) {
+                                    return;
+                                }
+
+                                function applyFilter() {
+                                    const q = searchInput.value.trim().toLowerCase();
+                                    const st = statusSelect.value;
+                                    let visible = 0;
+
+                                    rows.forEach(function (row) {
+                                        const matchSearch = q === '' || (row.dataset.search || '').includes(q);
+                                        const matchStatus = st === '' || (row.dataset.status || '') === st;
+                                        const show = matchSearch && matchStatus;
+                                        row.classList.toggle('d-none', !show);
+                                        if (show) {
+                                            visible++;
+                                        }
+                                    });
+
+                                    if (emptyRow) {
+                                        emptyRow.classList.toggle('d-none', visible > 0);
+                                    }
+                                }
+
+                                searchInput.addEventListener('input', applyFilter);
+                                statusSelect.addEventListener('change', applyFilter);
+                            })();
+                        </script>
+                    <?php else: ?>
                     <form action="" method="GET" class="d-flex flex-wrap gap-2 align-items-center mb-3">
             <input type="hidden" name="controller" value="jadwal">
             <input type="hidden" name="method" value="index">
+            <input type="hidden" name="mode" value="kelas">
             
             <select name="id_kelas" class="form-control border focus-ring focus-ring-success rounded-3 flex-grow-1" style="max-width: 320px;" onchange="this.form.submit()">
                 <?php foreach ($kelasList as $k): ?>
@@ -201,12 +452,14 @@
                             </div>
                         <?php endforeach; ?>
                     </div>
+                    <?php endif; ?>
 
                 </div>
             </div>
         </div>
     </div>
 
+    <?php if ($mode === 'kelas'): ?>
     <script>
         document.querySelectorAll('.delete-btn').forEach(button => {
             button.addEventListener('click', function(e) {
@@ -246,5 +499,6 @@
             . '</select></div>';
         include '../app/views/partials/clone_modal.php';
     endif; ?>
+    <?php endif; ?>
 
     <?php include '../app/views/layouts/footer.php'; ?>

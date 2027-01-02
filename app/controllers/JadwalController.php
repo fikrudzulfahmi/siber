@@ -16,6 +16,19 @@ class JadwalController extends BaseController // Pastikan extends BaseController
 
    public function index()
 {
+    date_default_timezone_set('Asia/Jakarta');
+
+    $mode = (($_GET['mode'] ?? 'kelas') === 'guru') ? 'guru' : 'kelas';
+    $tanggalInput = trim((string) ($_GET['tanggal'] ?? ''));
+    $tanggal = date('Y-m-d');
+    if ($tanggalInput !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggalInput)) {
+        $dt = DateTime::createFromFormat('Y-m-d', $tanggalInput);
+        if ($dt && $dt->format('Y-m-d') === $tanggalInput) {
+            $tanggal = $tanggalInput;
+        }
+    }
+    $tanggalIndo = formatTanggalIndo($tanggal, false, true);
+
     // 1. Ganti getAllKelas() jadi getKelas() sesuai nama fungsi Anda
     $kelasList = $this->model->getKelas(); 
 
@@ -29,9 +42,14 @@ class JadwalController extends BaseController // Pastikan extends BaseController
     $tahun_aktif = $this->model->getActiveTahunPelajaran();
     $id_tahun    = $tahun_aktif['id_tahun_pelajaran'];
 
-    // 3. KIRIM ID TAHUN KE MODEL
-    // (Sebelumnya Anda mungkin hanya mengirim $id_kelas saja)
-    $jadwal = $this->model->getJadwalByKelas($id_kelas, $id_tahun);
+    // 3. Ambil data sesuai mode tampilan
+    if ($mode === 'guru') {
+        $guruMasukData = $this->model->getGuruMasukHarian($tanggal, $id_tahun);
+        $jadwal = [];
+    } else {
+        $jadwal = $this->model->getJadwalByKelas($id_kelas, $id_tahun);
+        $guruMasukData = null;
+    }
 
     require_once __DIR__ . '/../models/CloneTahunModel.php';
     $cloneModel = new CloneTahunModel($this->db);
