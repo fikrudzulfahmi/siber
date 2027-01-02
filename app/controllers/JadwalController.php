@@ -174,10 +174,10 @@ class JadwalController extends BaseController // Pastikan extends BaseController
         }
 
         // Validasi Bentrok
-        $isBentrok = $model->cekJadwalBentrok($id_kelas, $hari, $jam_mulai, $jam_selesai, $id_tahun_aktif);
-        
-        if ($isBentrok) {
-            setFlash('danger', 'Jadwal bentrok! Jam tersebut sudah terisi.');
+        $jadwalBentrok = $model->getJadwalBentrok($id_kelas, $hari, $jam_mulai, $jam_selesai, $id_tahun_aktif);
+
+        if (!empty($jadwalBentrok)) {
+            setFlash('danger', $this->formatPesanBentrok($jadwalBentrok));
             header('Location: index.php?controller=jadwal&method=create&id_kelas=' . $id_kelas . '&hari=' . $hari);
             exit;
         }
@@ -219,5 +219,43 @@ class JadwalController extends BaseController // Pastikan extends BaseController
 
         header("Location: index.php?controller=jadwal&method=index&id_kelas=" . $id_kelas);
         exit;
+    }
+
+    private function formatPesanBentrok(array $jadwalBentrok): string
+    {
+        $detail = [];
+        foreach ($jadwalBentrok as $row) {
+            $namaKelas = htmlspecialchars((string) ($row['nama_kelas'] ?? '-'), ENT_QUOTES, 'UTF-8');
+            $hari      = htmlspecialchars((string) ($row['hari'] ?? '-'), ENT_QUOTES, 'UTF-8');
+            $mulai     = (int) ($row['jam_mulai'] ?? 0);
+            $selesai   = (int) ($row['jam_selesai'] ?? 0);
+            $labelJam  = ($mulai === $selesai)
+                ? "Jam ke-{$mulai}"
+                : "Jam ke-{$mulai}–{$selesai}";
+
+            $baris = "Kelas {$namaKelas}, {$hari}, {$labelJam}";
+
+            $namaMapel = trim((string) ($row['nama_mapel'] ?? ''));
+            $namaGuru  = trim((string) ($row['nama_guru'] ?? ''));
+            $infoTambahan = [];
+            if ($namaMapel !== '') {
+                $infoTambahan[] = htmlspecialchars($namaMapel, ENT_QUOTES, 'UTF-8');
+            }
+            if ($namaGuru !== '') {
+                $infoTambahan[] = htmlspecialchars($namaGuru, ENT_QUOTES, 'UTF-8');
+            }
+            if (!empty($infoTambahan)) {
+                $baris .= ' (' . implode(' - ', $infoTambahan) . ')';
+            }
+
+            $detail[] = $baris;
+        }
+
+        $header = 'Jadwal bentrok! Jam tersebut sudah terisi.';
+        if (count($detail) === 1) {
+            return $header . '<br>Bentrok dengan: ' . $detail[0];
+        }
+
+        return $header . '<br>Bentrok dengan:<br>- ' . implode('<br>- ', $detail);
     }
 }
